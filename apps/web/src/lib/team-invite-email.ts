@@ -9,7 +9,7 @@
  */
 
 import { Resend } from "resend";
-import { PAY_URL } from "@/lib/seo";
+import { appBaseUrl } from "@/lib/seo";
 
 let resend: Resend | null = null;
 
@@ -25,8 +25,7 @@ function getResend(): Resend {
 }
 
 export function inviteAcceptUrl(token: string): string {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? PAY_URL;
-  return `${base}/invite/${token}`;
+  return `${appBaseUrl()}/invite/${token}`;
 }
 
 export async function sendTeamInviteEmail(params: {

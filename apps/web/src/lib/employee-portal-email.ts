@@ -9,7 +9,7 @@
  */
 
 import { Resend } from "resend";
-import { PAY_URL } from "@/lib/seo";
+import { appBaseUrl } from "@/lib/seo";
 
 let resend: Resend | null = null;
 
@@ -30,7 +30,7 @@ export async function sendEmployeePortalInviteEmail(params: {
   companyName: string;
 }) {
   const { to, employeeName, companyName } = params;
-  const portalUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? PAY_URL}/portal`;
+  const portalUrl = `${appBaseUrl()}/portal`;
 
   try {
     const client = getResend();

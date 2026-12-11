@@ -1,4 +1,26 @@
 export const PAY_URL = "https://nexvarpay.nexvarlab.com";
+
+/**
+ * Base URL for links sent outside the app (invite emails, portal and
+ * password-reset links). NEXT_PUBLIC_APP_URL in production was set to
+ * "app.nexvarlab.com" — no scheme, wrong host — so trusting it verbatim
+ * produced dead links ("app.nexvarlab.com/invite/<token>"). Normalize
+ * defensively: add the scheme if missing, and fall back to PAY_URL for
+ * anything unparseable or for the known-wrong legacy host.
+ */
+export function appBaseUrl(raw: string | undefined = process.env.NEXT_PUBLIC_APP_URL): string {
+  const value = (raw ?? "").trim().replace(/\/+$/, "");
+  if (!value) return PAY_URL;
+  const withScheme = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return PAY_URL;
+  }
+  if (url.hostname === "app.nexvarlab.com") return PAY_URL;
+  return `${url.protocol}//${url.host}`;
+}
 export const LEDGERPRO_URL = "https://ledgerpro.nexvarlab.com";
 export const NEXVAR_URL = "https://www.nexvarlab.online";
 

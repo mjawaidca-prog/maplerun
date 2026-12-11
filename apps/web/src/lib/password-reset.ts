@@ -25,7 +25,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { sendPasswordResetEmail } from "@/lib/email";
-import { PAY_URL } from "@/lib/seo";
+import { appBaseUrl } from "@/lib/seo";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export { MIN_PASSWORD_LENGTH };
@@ -52,7 +52,7 @@ export function hashResetToken(rawToken: string): string {
 }
 
 function resetUrl(email: string, rawToken: string): string {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? PAY_URL;
+  const base = appBaseUrl();
   const url = new URL("/reset-password", base);
   url.searchParams.set("token", rawToken);
   url.searchParams.set("email", normalizeEmail(email));

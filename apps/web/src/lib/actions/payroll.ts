@@ -27,6 +27,7 @@ import { syncPayRun, voidPayRunSync } from "@/lib/ledgerpro-sync";
 import { ledgerProSyncDeps } from "@/lib/ledgerpro-store";
 import { derivePeriodStart } from "@/lib/pay-period";
 import { sendPayStubEmail } from "@/lib/email";
+import { appBaseUrl } from "@/lib/seo";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -706,7 +707,7 @@ export async function finalizePayRun(formData: FormData) {
   // warnings string).
   if (company?.stubEmailOnFinalize) {
     try {
-      const portalUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? "https://nexvarpay.nexvarlab.com"}/portal`;
+      const portalUrl = `${appBaseUrl()}/portal`;
       for (const created of createdItems) {
         if (!created.id) continue;
         const emp = await prisma.employee.findUnique({

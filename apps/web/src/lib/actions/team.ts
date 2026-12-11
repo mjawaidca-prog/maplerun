@@ -195,39 +195,62 @@ export async function resendTeamInvite(invitationId: string): Promise<InviteForm
   }
 }
 
-/** Revoke a pending invitation. The link stops working immediately. */
-export async function revokeTeamInvite(invitationId: string) {
-  const { company } = await requireTeamManager();
-  const res = await prisma.companyInvitation.updateMany({
-    where: { id: invitationId, companyId: company.id, status: "PENDING" },
-    data: { status: "REVOKED" },
-  });
-  if (res.count === 0) throw new Error("Pending invitation not found.");
-  revalidatePath("/company");
+/**
+ * Revoke a pending invitation. The link stops working immediately.
+ * Returns form state instead of throwing: Next.js masks thrown
+ * server-action error messages in production, which would leave the
+ * user staring at a button that appears to do nothing.
+ */
+export async function revokeTeamInvite(invitationId: string): Promise<InviteFormState> {
+  try {
+    const { company } = await requireTeamManager();
+    const res = await prisma.companyInvitation.updateMany({
+      where: { id: invitationId, companyId: company.id, status: "PENDING" },
+      data: { status: "REVOKED" },
+    });
+    if (res.count === 0) return { error: "Pending invitation not found." };
+    revalidatePath("/company");
+    return { message: "Invitation revoked." };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Could not revoke the invitation.",
+    };
+  }
 }
 
-/** Remove a member from the active company. Owners are never removable. */
-export async function removeTeamMember(membershipId: string) {
-  const { user, company, role } = await requireTeamManager();
+/**
+ * Remove a member from the active company. Owners are never removable.
+ * Returns form state instead of throwing (see revokeTeamInvite).
+ */
+export async function removeTeamMember(membershipId: string): Promise<InviteFormState> {
+  try {
+    const { user, company, role } = await requireTeamManager();
 
-  const target = await prisma.membership.findFirst({
-    where: { id: membershipId, companyId: company.id },
-    select: { id: true, userId: true, role: true },
-  });
-  if (!target) throw new Error("Member not found.");
-  if (target.userId === user.id) {
-    throw new Error("You cannot remove yourself. Ask the company owner to remove you.");
-  }
-  if (!canRemoveMember(role, target.role)) {
-    throw new Error(
-      target.role === "OWNER"
-        ? "The company owner cannot be removed."
-        : "Only the company owner can remove an admin.",
-    );
-  }
+    const target = await prisma.membership.findFirst({
+      where: { id: membershipId, companyId: company.id },
+      select: { id: true, userId: true, role: true, user: { select: { email: true } } },
+    });
+    if (!target) return { error: "Member not found." };
+    if (target.userId === user.id) {
+      return { error: "You cannot remove yourself. Ask the company owner to remove you." };
+    }
+    if (!canRemoveMember(role, target.role)) {
+      return {
+        error:
+          target.role === "OWNER"
+            ? "The company owner cannot be removed."
+            : "Only the company owner can remove an admin.",
+      };
+    }
 
-  await prisma.membership.delete({ where: { id: target.id } });
-  revalidatePath("/company");
+    await prisma.membership.delete({ where: { id: target.id } });
+    revalidatePath("/company");
+    return { message: `${target.user.email} was removed from ${company.name}.` };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : "Could not remove the member.",
+    };
+  }
 }
 
 /**
