@@ -64,13 +64,25 @@ export function TeamManager({
   );
   const [resendState, setResendState] = useState<InviteFormState>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  // In-page removal confirmation. NOT window.confirm(): in browsing
+  // contexts where the native modal cannot be displayed (embedded or
+  // sandboxed frames without allow-modals, dialog-suppressing
+  // automation, "prevent additional dialogs"), confirm() returns false
+  // instantly and the Remove button renders but never fires — no
+  // dialog, no error, no state change. Same conversion as
+  // DeleteEmployeeButton / ReversePayRunButton.
+  const [confirmingRemovalId, setConfirmingRemovalId] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function run(fn: () => Promise<unknown>) {
+  function run(fn: () => Promise<InviteFormState | void>) {
     setActionError(null);
+    setActionNotice(null);
     startTransition(async () => {
       try {
-        await fn();
+        const result = await fn();
+        if (result?.error) setActionError(result.error);
+        else if (result?.message) setActionNotice(result.message);
       } catch (error) {
         setActionError(error instanceof Error ? error.message : "Something went wrong.");
       }
@@ -166,6 +178,12 @@ export function TeamManager({
       <div className={card}>
         <div className="px-[22px] py-[18px] border-b border-[#F0EFED]">
           <span className="text-base font-bold">Members</span>
+          {actionError && (
+            <p className="text-sm text-[#B3261E] mt-2" role="alert">
+              {actionError}
+            </p>
+          )}
+          {actionNotice && <p className="text-sm text-[#15803D] mt-2">{actionNotice}</p>}
         </div>
         <div>
           {members.map((m) => (
@@ -184,24 +202,49 @@ export function TeamManager({
                 <span className="text-xs font-bold bg-[#F5F5F4] border border-[#E7E5E4] rounded-full px-[10px] py-1">
                   {roleLabel(m.role)}
                 </span>
-                {m.canRemove && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    className={btn}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Remove ${m.email} from ${companyName}? They will lose access immediately.`,
-                        )
-                      ) {
-                        run(() => removeTeamMember(m.membershipId));
-                      }
-                    }}
-                  >
-                    Remove
-                  </button>
-                )}
+                {m.canRemove &&
+                  (confirmingRemovalId === m.membershipId ? (
+                    <div
+                      role="alertdialog"
+                      aria-label={`Remove ${m.email} from ${companyName}?`}
+                      className="w-[320px] rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-left shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+                    >
+                      <p className="text-xs leading-relaxed text-[#8F1D17]">
+                        Remove {m.email} from {companyName}? They will lose access
+                        immediately.
+                      </p>
+                      <div className="mt-2.5 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          className="inline-flex items-center text-[11px] font-semibold text-white bg-[#B3261E] hover:bg-[#8F1D17] rounded-[7px] px-2.5 py-1.5 transition-colors disabled:opacity-50"
+                          onClick={() => {
+                            setConfirmingRemovalId(null);
+                            run(() => removeTeamMember(m.membershipId));
+                          }}
+                        >
+                          {pending ? "Removing…" : "Remove member"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          className="inline-flex items-center text-[11px] font-semibold text-[#57534E] hover:text-[#1C1917] border border-[#E7E5E4] bg-white hover:bg-[#FAFAF9] rounded-[7px] px-2.5 py-1.5 transition-colors disabled:opacity-50"
+                          onClick={() => setConfirmingRemovalId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className={btn}
+                      onClick={() => setConfirmingRemovalId(m.membershipId)}
+                    >
+                      Remove
+                    </button>
+                  ))}
               </div>
             </div>
           ))}

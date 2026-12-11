@@ -86,3 +86,48 @@ describe("email helpers", () => {
     expect(isValidEmail("a@b")).toBe(false);
   });
 });
+
+import { appBaseUrl, PAY_URL } from "@/lib/seo";
+import { inviteAcceptUrl } from "@/lib/team-invite-email";
+
+describe("appBaseUrl (invite/portal/reset link base)", () => {
+  it("falls back to PAY_URL when env is missing or blank", () => {
+    expect(appBaseUrl(undefined)).toBe(PAY_URL);
+    expect(appBaseUrl("")).toBe(PAY_URL);
+    expect(appBaseUrl("   ")).toBe(PAY_URL);
+  });
+
+  it("rejects the known-wrong production value app.nexvarlab.com", () => {
+    // Production NEXT_PUBLIC_APP_URL was "app.nexvarlab.com" (no scheme,
+    // wrong host), producing dead invite links.
+    expect(appBaseUrl("app.nexvarlab.com")).toBe(PAY_URL);
+    expect(appBaseUrl("https://app.nexvarlab.com")).toBe(PAY_URL);
+  });
+
+  it("adds the scheme and strips trailing slashes/paths", () => {
+    expect(appBaseUrl("nexvarpay.nexvarlab.com")).toBe(PAY_URL);
+    expect(appBaseUrl("https://nexvarpay.nexvarlab.com/")).toBe(PAY_URL);
+    expect(appBaseUrl("https://nexvarpay.nexvarlab.com/some/path")).toBe(PAY_URL);
+  });
+
+  it("keeps a valid custom base (e.g. localhost dev)", () => {
+    expect(appBaseUrl("http://localhost:3000")).toBe("http://localhost:3000");
+  });
+
+  it("falls back on garbage", () => {
+    expect(appBaseUrl("://not a url")).toBe(PAY_URL);
+  });
+});
+
+describe("inviteAcceptUrl", () => {
+  it("always produces an absolute https link on the Pay domain by default", () => {
+    const prev = process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_APP_URL = "app.nexvarlab.com";
+    try {
+      expect(inviteAcceptUrl("tok123")).toBe(`${PAY_URL}/invite/tok123`);
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+      else process.env.NEXT_PUBLIC_APP_URL = prev;
+    }
+  });
+});
