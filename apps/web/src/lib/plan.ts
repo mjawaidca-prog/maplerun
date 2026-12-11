@@ -31,6 +31,7 @@ export const REQUIRES: Record<string, Plan> = {
   payrollSummary: "growth",
   payTypesExtra: "growth", // bonus, stat, vacation
   comparePriorRun: "growth",
+  teamInvites: "growth", // invite admins/accountant (Settings → Team)
 
   // Accountant unlocks
   yearEndCentre: "accountant",

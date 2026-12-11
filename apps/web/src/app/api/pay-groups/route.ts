@@ -33,6 +33,9 @@ export async function POST(request: Request) {
   if (!membership) {
     return NextResponse.json({ error: "You do not belong to this company" }, { status: 403 });
   }
+  if (membership.role === "VIEWER") {
+    return NextResponse.json({ error: "Viewers cannot change pay groups" }, { status: 403 });
+  }
 
   const payGroup = await prisma.payGroup.create({
     data: {
@@ -72,6 +75,9 @@ export async function DELETE(request: Request) {
   });
   if (!membership) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+  }
+  if (membership.role === "VIEWER") {
+    return NextResponse.json({ error: "Viewers cannot change pay groups" }, { status: 403 });
   }
 
   await prisma.payGroup.delete({ where: { id } });

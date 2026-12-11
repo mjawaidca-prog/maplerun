@@ -29,6 +29,7 @@ function isPublicPath(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/signup" ||
     pathname.startsWith("/api/webhooks/clerk") ||
+    pathname.startsWith("/api/billing/webhook") ||
     pathname.startsWith("/guides") ||
     pathname.startsWith("/payroll-calculator") ||
     pathname.startsWith("/features") ||
@@ -37,6 +38,7 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/verify-request") ||
     pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/invite/") ||
     pathname === "/portal" ||
     pathname.startsWith("/portal/")
   );
@@ -68,6 +70,7 @@ const isPublicRoute = createRouteMatcher([
   "/",
   "/signup(.*)",
   "/api/webhooks/clerk(.*)",
+  "/api/billing/webhook(.*)",
   "/guides(.*)",
   "/payroll-calculator(.*)",
   "/features(.*)",
@@ -76,6 +79,7 @@ const isPublicRoute = createRouteMatcher([
   "/reset-password(.*)",
   "/verify-request(.*)",
   "/api/auth(.*)",
+  "/invite/(.*)",
   "/portal(.*)",
 ]);
 

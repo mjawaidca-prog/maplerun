@@ -9,7 +9,7 @@
  * failures — the outcome lands on the sync record and the UI re-renders it.
  */
 
-import { requireCompany } from "@/lib/session";
+import { requireCompany, requireRole } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { encrypt } from "@/lib/encryption";
 import { revalidatePath } from "next/cache";
@@ -50,7 +50,9 @@ function cleanBaseUrl(raw: string): string {
 
 /** Create or update the company's LedgerPro connection. Blank API key = keep the stored one. */
 export async function saveLedgerProConnection(formData: FormData) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER"); // integration keys are owner-only
+  const { companyId } = user;
 
   const baseUrl = cleanBaseUrl((formData.get("baseUrl") as string) ?? "");
   const apiKeyInput = ((formData.get("apiKey") as string) ?? "").trim();
@@ -94,7 +96,9 @@ export async function saveLedgerProConnection(formData: FormData) {
 
 /** Disconnect LedgerPro: deletes the stored (encrypted) key and the connection. Sync history is kept. */
 export async function disconnectLedgerPro() {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER");
+  const { companyId } = user;
   await prisma.ledgerProConnection.deleteMany({ where: { companyId } });
   revalidatePath("/company");
 }
@@ -105,7 +109,9 @@ export async function disconnectLedgerPro() {
  * also treats a LedgerPro replayed success as success, never a duplicate).
  */
 export async function retryLedgerProSync(formData: FormData) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER", "ADMIN");
+  const { companyId } = user;
   const payRunId = formData.get("payRunId") as string;
   if (!payRunId) throw new Error("Pay run ID required.");
 
@@ -130,7 +136,9 @@ export async function retryLedgerProSync(formData: FormData) {
 
 /** Manual "Reverse in LedgerPro" (M5) — voids the journal without deleting the run. */
 export async function reverseLedgerProSync(formData: FormData) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER", "ADMIN");
+  const { companyId } = user;
   const payRunId = formData.get("payRunId") as string;
   if (!payRunId) throw new Error("Pay run ID required.");
 

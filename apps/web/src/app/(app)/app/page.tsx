@@ -17,12 +17,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const firstName = (user.name ?? "").split(" ")[0];
   const params = await searchParams;
 
-  if (params.checkout === "success" && params.plan) {
-    const validPlans: Plan[] = ["solo", "growth", "accountant"];
-    if (validPlans.includes(params.plan as Plan)) {
-      await prisma.company.update({ where: { id: user.companyId }, data: { plan: params.plan } });
-      redirect("/app");
-    }
+  // Returning from Stripe checkout: NEVER trust the query string to set
+  // the plan (any member could visit /app?checkout=success&plan=accountant
+  // for a free upgrade). The signature-verified billing webhook records
+  // the subscription and plan; here we only clean the URL.
+  if (params.checkout === "success") {
+    redirect("/app");
   }
 
   const [employeeCount, payGroupCount, company, ytdRuns] = await Promise.all([

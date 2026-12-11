@@ -44,11 +44,24 @@ export async function POST(request: Request) {
   if (!membership) {
     return NextResponse.json({ error: "You do not belong to this company" }, { status: 403 });
   }
+  // Integration keys are owner-only: an admin must never be able to
+  // test, move, or exfiltrate the stored LedgerPro API key.
+  if (membership.role !== "OWNER") {
+    return NextResponse.json({ error: "Only the company owner can manage integrations" }, { status: 403 });
+  }
 
   const stored = await prisma.ledgerProConnection.findUnique({ where: { companyId } });
 
   const baseUrl = (body.baseUrl ?? stored?.baseUrl ?? "").trim().replace(/\/+$/, "");
   let apiKey = (body.apiKey ?? "").trim();
+  // The stored key is only ever sent to the stored base URL — never to
+  // a caller-supplied URL (key exfiltration via "test connection").
+  if (!apiKey && stored && baseUrl !== stored.baseUrl.trim().replace(/\/+$/, "")) {
+    return NextResponse.json({
+      ok: false,
+      message: "Paste the API key to test a different LedgerPro URL — the stored key is only sent to the saved URL.",
+    });
+  }
   if (!apiKey && stored) {
     try {
       apiKey = decrypt(stored.apiKeyEncrypted);

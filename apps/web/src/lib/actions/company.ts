@@ -4,7 +4,7 @@
  * Server actions for Company and Membership management.
  */
 
-import { requireSession, requireCompany } from "@/lib/session";
+import { requireSession, requireCompany, requireRole } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -62,7 +62,9 @@ export async function createCompany(formData: FormData) {
 }
 
 export async function updateCompany(formData: FormData) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER");
+  const { companyId } = user;
 
   const name = formData.get("name") as string;
   if (!name) throw new Error("Company name is required.");
@@ -81,7 +83,9 @@ export async function updateCompany(formData: FormData) {
  * pointing at the portal sign-in. Default off.
  */
 export async function updatePayrollSettings(formData: FormData) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER", "ADMIN");
+  const { companyId } = user;
 
   await prisma.company.update({
     where: { id: companyId },
