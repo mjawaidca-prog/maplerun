@@ -23,6 +23,13 @@ enum MembershipRole {
   VIEWER
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
 enum PayFrequency {
   WEEKLY
   BIWEEKLY
@@ -136,6 +143,7 @@ model Company {
   updatedAt DateTime @updatedAt
 
   memberships Membership[]
+  invitations CompanyInvitation[]
   employees   Employee[]
   payGroups   PayGroup[]
   payRuns     PayRun[]
@@ -185,6 +193,33 @@ model Membership {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([userId, companyId])
+}
+
+/// Pending invitation for a person to join a Company as a member
+/// (Settings → Team). The invite link carries a random token; only its
+/// SHA-256 hash is stored, so a database leak cannot be replayed as an
+/// invite. Acceptance requires signing in with the invited email —
+/// the token alone never grants access. Invites expire after 7 days.
+model CompanyInvitation {
+  id          String           @id @default(cuid())
+  companyId   String
+  /// Invited email, normalised to lowercase.
+  email       String
+  role        MembershipRole   @default(ADMIN)
+  /// SHA-256 hex digest of the invite token (token itself never stored).
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  /// User id of the member who sent the invite.
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([email])
 }
 
 /// Employee record. companyId scopes every query. SIN encrypted at app layer.

@@ -15,10 +15,12 @@ import { NextResponse } from "next/server";
 import { stripe, getPlan } from "@/lib/stripe";
 import { buildCheckoutLineItems } from "@/lib/billing";
 import { prisma } from "@/lib/prisma";
-import { requireCompany } from "@/lib/session";
+import { requireCompany, requireRole } from "@/lib/session";
 
 export async function POST(request: Request) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER"); // billing is owner-only
+  const { companyId } = user;
 
   let body: { planId: string; annual?: boolean };
   try {

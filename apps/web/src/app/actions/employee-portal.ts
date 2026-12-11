@@ -11,7 +11,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireCompany } from "@/lib/session";
+import { requireCompany, requireRole } from "@/lib/session";
 import { sendEmployeePortalInviteEmail } from "@/lib/employee-portal-email";
 import type { PendingPayload } from "@/lib/employee-portal-core";
 
@@ -19,7 +19,9 @@ const PORTAL_PATH = "/company/employee-portal";
 
 /** Invite (or re-invite) an employee to the portal by their email on file. */
 export async function inviteEmployeeToPortal(employeeId: string) {
-  const { companyId } = await requireCompany();
+  const _user = await requireCompany();
+  requireRole(_user, "OWNER", "ADMIN");
+  const { companyId } = _user;
   const employee = await prisma.employee.findFirst({
     where: { id: employeeId, companyId },
     select: { id: true, email: true, firstName: true, lastName: true },
@@ -49,7 +51,9 @@ export async function inviteEmployeeToPortal(employeeId: string) {
 
 /** Revoke portal access: unlink the Clerk identity and clear the invite. */
 export async function revokeEmployeePortalAccess(employeeId: string) {
-  const { companyId } = await requireCompany();
+  const _user = await requireCompany();
+  requireRole(_user, "OWNER", "ADMIN");
+  const { companyId } = _user;
   const employee = await prisma.employee.findFirst({
     where: { id: employeeId, companyId },
     select: { id: true },
@@ -68,7 +72,9 @@ export async function revokeEmployeePortalAccess(employeeId: string) {
  * TD1 profile, and banking — atomically — then mark it APPROVED.
  */
 export async function approvePendingUpdate(updateId: string) {
-  const { companyId, id: userId } = await requireCompany();
+  const _user = await requireCompany();
+  requireRole(_user, "OWNER", "ADMIN");
+  const { companyId, id: userId } = _user;
   const update = await prisma.employeePendingUpdate.findFirst({
     where: { id: updateId, companyId, status: "PENDING" },
   });
@@ -132,7 +138,9 @@ export async function approvePendingUpdate(updateId: string) {
 
 /** Reject a pending update (optionally with a note the employee can see). */
 export async function rejectPendingUpdate(updateId: string, formData?: FormData) {
-  const { companyId, id: userId } = await requireCompany();
+  const _user = await requireCompany();
+  requireRole(_user, "OWNER", "ADMIN");
+  const { companyId, id: userId } = _user;
   const note =
     formData && typeof formData.get("note") === "string"
       ? (formData.get("note") as string).slice(0, 500)

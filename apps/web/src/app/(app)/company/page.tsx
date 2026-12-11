@@ -10,6 +10,8 @@ import { BillingUpgradeCards } from "@/components/upgrade-plan-button";
 import { PlanSwitcher } from "@/components/plan-switcher";
 import { PayGroupsManager } from "@/components/pay-groups-manager";
 import { LedgerProIntegrations } from "@/components/ledgerpro-integrations";
+import { TeamManager } from "@/components/team-manager";
+import { canManageTeam, canRemoveMember, invitationState, planAllowsTeamInvites } from "@/lib/team-invite";
 import { updatePayrollSettings } from "@/lib/actions/company";
 import { normalizeMapping, type MappingMode } from "@/lib/ledgerpro-journal";
 import Link from "next/link";
@@ -17,7 +19,8 @@ import Link from "next/link";
 type SearchParams = Promise<{ tab?: string }>;
 
 export default async function CompanySettingsPage({ searchParams }: { searchParams: SearchParams }) {
-  const { companyId } = await requireCompany();
+  const currentUser = await requireCompany();
+  const { companyId } = currentUser;
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) return null;
 
@@ -50,6 +53,7 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
     { key: "profile", label: "Profile" },
     { key: "paygroups", label: "Pay Groups" },
     { key: "payroll", label: "Payroll" },
+    { key: "team", label: "Team" },
     { key: "integrations", label: "Integrations" },
     { key: "billing", label: "Billing" },
   ];
@@ -72,6 +76,40 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
         hasKey: ledgerConnection.apiKeyEncrypted.length > 0,
       }
     : null;
+
+  // Team tab data: members + pending/expired invitations.
+  const [memberships, invitations] = await Promise.all([
+    prisma.membership.findMany({
+      where: { companyId },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.companyInvitation.findMany({
+      where: { companyId, status: { in: ["PENDING", "EXPIRED"] } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  const teamMembers = memberships.map((m) => ({
+    membershipId: m.id,
+    name: m.user.name,
+    email: m.user.email,
+    role: m.role as string,
+    isSelf: m.user.id === currentUser.id,
+    canRemove:
+      m.user.id !== currentUser.id && canRemoveMember(currentUser.role, m.role),
+  }));
+  const teamInvites = invitations
+    .map((inv) => ({
+      id: inv.id,
+      email: inv.email,
+      role: inv.role as string,
+      state: invitationState(inv),
+      expiresAt: inv.expiresAt.toISOString().slice(0, 10),
+    }))
+    .filter(
+      (inv): inv is typeof inv & { state: "pending" | "expired" } =>
+        inv.state === "pending" || inv.state === "expired",
+    );
 
   return (
     <div className="space-y-6">
@@ -189,11 +227,22 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
               ))}
             </div>
             <p className="text-xs text-[#A8A29E] mt-3 leading-relaxed">
-              Source: CRA T4127 (123rd ed., Jul 2026) + Revenu Québec TP-1015.3. Rates apply per pay date — past runs keep their original year's rates.
+              Source: CRA T4127 (123rd ed., Jul 2026) + Revenu Québec TP-1015.3. Rates apply per pay date — past runs keep their original year&apos;s rates.
             </p>
           </div>
         </div>
         </div>
+      )}
+
+      {/* ── Team tab ── */}
+      {activeTab === "team" && (
+        <TeamManager
+          companyName={company.name}
+          members={teamMembers}
+          invites={teamInvites}
+          canManage={canManageTeam(currentUser.role)}
+          planAllowsInvites={planAllowsTeamInvites(plan)}
+        />
       )}
 
       {/* ── Integrations tab ── */}

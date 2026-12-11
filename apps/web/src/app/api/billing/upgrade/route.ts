@@ -34,7 +34,7 @@ import {
 } from "@/lib/billing";
 import { ensurePlanPrices } from "@/lib/stripe-catalog";
 import { prisma } from "@/lib/prisma";
-import { requireCompany } from "@/lib/session";
+import { requireCompany, requireRole } from "@/lib/session";
 
 /** Recorded subscription statuses an in-place upgrade may start from. */
 const UPGRADABLE_STATUSES: readonly string[] = [
@@ -44,7 +44,9 @@ const UPGRADABLE_STATUSES: readonly string[] = [
 ];
 
 export async function POST(request: Request) {
-  const { companyId } = await requireCompany();
+  const user = await requireCompany();
+  requireRole(user, "OWNER"); // billing is owner-only
+  const { companyId } = user;
 
   let body: { planId: string };
   try {

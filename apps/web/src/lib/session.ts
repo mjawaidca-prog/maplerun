@@ -25,7 +25,25 @@ export type AuthenticatedUser = {
   email: string;
   name?: string | null;
   companyId: string;
+  /** Caller's Membership role in companyId: OWNER | ADMIN | VIEWER. */
+  role: string;
 };
+
+/**
+ * Assert the caller's membership role is one of `roles`; throw otherwise.
+ * Owner-only surfaces (billing, plan, integration keys) call
+ * requireRole(user, "OWNER"); mutating payroll surfaces call
+ * requireRole(user, "OWNER", "ADMIN") so a VIEWER can never mutate.
+ */
+export function requireRole(user: AuthenticatedUser, ...roles: string[]): void {
+  if (!roles.includes(user.role)) {
+    throw new Error(
+      roles.includes("OWNER") && roles.length === 1
+        ? "Only the company owner can do this."
+        : "Your role does not allow this action.",
+    );
+  }
+}
 
 type Identity = {
   id: string;
@@ -58,6 +76,21 @@ async function resolveIdentity(): Promise<Identity | null> {
 export async function getAuthUserId(): Promise<string | null> {
   const identity = await resolveIdentity();
   return identity?.id ?? null;
+}
+
+/**
+ * The authenticated user (id + email + name), or null when
+ * unauthenticated. No redirects — for pages that render a signed-out
+ * state themselves (e.g. the team-invite accept page).
+ */
+export async function getAuthUser(): Promise<{
+  id: string;
+  email: string;
+  name?: string | null;
+} | null> {
+  const identity = await resolveIdentity();
+  if (!identity) return null;
+  return { id: identity.id, email: identity.email, name: identity.name };
 }
 
 /**
@@ -102,10 +135,10 @@ async function resolveCompanyForUser(
   if (switchedCompanyId) {
     const membership = await prisma.membership.findFirst({
       where: { userId: identity.id, companyId: switchedCompanyId },
-      select: { companyId: true },
+      select: { companyId: true, role: true },
     });
     if (membership) {
-      return { ...base, companyId: membership.companyId };
+      return { ...base, companyId: membership.companyId, role: membership.role };
     }
   }
 
@@ -113,10 +146,10 @@ async function resolveCompanyForUser(
   if (identity.companyHint) {
     const membership = await prisma.membership.findFirst({
       where: { userId: identity.id, companyId: identity.companyHint },
-      select: { companyId: true },
+      select: { companyId: true, role: true },
     });
     if (membership) {
-      return { ...base, companyId: membership.companyId };
+      return { ...base, companyId: membership.companyId, role: membership.role };
     }
   }
 
@@ -124,14 +157,14 @@ async function resolveCompanyForUser(
   const membership = await prisma.membership.findFirst({
     where: { userId: identity.id },
     orderBy: { createdAt: "asc" },
-    select: { companyId: true },
+    select: { companyId: true, role: true },
   });
 
   if (!membership) {
     redirect("/onboarding");
   }
 
-  return { ...base, companyId: membership.companyId };
+  return { ...base, companyId: membership.companyId, role: membership.role };
 }
 
 /**
@@ -161,14 +194,14 @@ export async function getCompanyId(): Promise<string | null> {
     if (switchedCompanyId) {
       const membership = await prisma.membership.findFirst({
         where: { userId: identity.id, companyId: switchedCompanyId },
-        select: { companyId: true },
+        select: { companyId: true, role: true },
       });
       if (membership) return membership.companyId;
     }
     const membership = await prisma.membership.findFirst({
       where: { userId: identity.id },
       orderBy: { createdAt: "asc" },
-      select: { companyId: true },
+      select: { companyId: true, role: true },
     });
     return membership?.companyId ?? null;
   }
