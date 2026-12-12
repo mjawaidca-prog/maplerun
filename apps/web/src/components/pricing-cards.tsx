@@ -6,7 +6,8 @@ import { useLang } from "@/lib/i18n";
 import { T } from "@/lib/translations";
 
 const MONTHLY_PRICES = { Solo: 7, Growth: 19, Accountant: 49 };
-const EMPLOYEE_PRICES = { Solo: "$2", Growth: "$2", Accountant: "$1.50" };
+// Bare amounts — T.perEmployee adds the currency symbol (EN prefix, FR suffix).
+const EMPLOYEE_PRICES = { Solo: "2", Growth: "2", Accountant: "1.50" };
 
 const PLANS = [
   {
