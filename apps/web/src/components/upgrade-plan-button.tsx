@@ -53,6 +53,7 @@ export function UpgradePlanButton({
   annual = false,
   hasActiveSubscription = false,
   planName,
+  partnerCode,
 }: {
   planId: string;
   label: string;
@@ -66,6 +67,8 @@ export function UpgradePlanButton({
    */
   hasActiveSubscription?: boolean;
   planName?: string;
+  /** Combo partner firm code, sent only for planId "combo_partner". */
+  partnerCode?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +83,7 @@ export function UpgradePlanButton({
         const res = await fetch("/api/billing/upgrade", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planId }),
+          body: JSON.stringify({ planId, partnerCode: partnerCode || undefined }),
         });
         const data = await res.json();
         if (data.ok) {
@@ -100,11 +103,27 @@ export function UpgradePlanButton({
       const res = await fetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, employeeCount: 1, annual }),
+        body: JSON.stringify({
+          planId,
+          employeeCount: 1,
+          annual,
+          partnerCode: partnerCode || undefined,
+        }),
       });
       const data = await res.json();
       if (data.url) window.location.href = data.url;
-      else setError(data.error ?? "Failed to start checkout");
+      else if (data.ok && data.upgraded) {
+        // Company already had a live subscription: checkout routed
+        // through the in-place upgrade instead of a second sub.
+        const name =
+          planName ?? planId.charAt(0).toUpperCase() + planId.slice(1);
+        const per = data.interval === "year" ? "/yr" : "/mo";
+        setSuccess(
+          data.amountChargedCents > 0
+            ? `Switched to ${name} — ${formatCad(data.amountChargedCents)} charged for the rest of this period; ${formatCad(data.nextRenewalAmountCents)}${per} from your next renewal.`
+            : `Switched to ${name} — no charge for the rest of this period; ${formatCad(data.nextRenewalAmountCents)}${per} from your next renewal.`,
+        );
+      } else setError(data.error ?? "Failed to start checkout");
     } catch {
       setError("Network error — try again");
     } finally {
@@ -146,6 +165,9 @@ export function BillingUpgradeCards({
   currentPlan,
   onTrial,
   hasActiveSubscription = false,
+  combo = false,
+  comboPartner = false,
+  preselectedPlan,
 }: {
   currentPlan: string;
   onTrial: boolean;
@@ -156,8 +178,16 @@ export function BillingUpgradeCards({
    * starting a second subscription through checkout.
    */
   hasActiveSubscription?: boolean;
+  /** Combo entitlement flags (plan column stays "growth"). */
+  combo?: boolean;
+  comboPartner?: boolean;
+  /** Signup intent (?plan=combo): highlight the combo card. */
+  preselectedPlan?: string;
 }) {
   const [annual, setAnnual] = useState(false);
+  const [partnerCode, setPartnerCode] = useState("");
+  const comboEnabled = process.env.NEXT_PUBLIC_COMBO_ENABLED === "true";
+  const comboPreselected = preselectedPlan === "combo" && !combo;
 
   const plans = [
     {
@@ -215,7 +245,10 @@ export function BillingUpgradeCards({
       {/* Plan cards */}
       <div className="grid grid-cols-3 gap-3.5">
         {plans.map((p) => {
-          const isCurrent = p.id === currentPlan;
+          // A combo company's plan column reads "growth" but its
+          // current plan is the combo card below — standalone Growth
+          // must stay switchable (combo → standalone clears flags).
+          const isCurrent = p.id === currentPlan && !combo;
           const displayPrice = annual ? p.annualPrice : p.monthlyPrice;
           const displayPer = annual ? "/yr" : "/mo";
 
@@ -261,6 +294,92 @@ export function BillingUpgradeCards({
           );
         })}
       </div>
+
+      {/* Books + Payroll Combo card — flag-gated (default OFF). When
+          combo is active this is the current-plan display; otherwise
+          it offers the $45 combo, or $35 with a partner firm code. */}
+      {comboEnabled && (
+        <div
+          className={`bg-white border rounded-[14px] p-5 space-y-3 shadow-[0_1px_3px_rgba(0,0,0,0.04)] ${
+            combo || comboPreselected
+              ? "border-[#B3261E] ring-2 ring-[#B3261E]/20"
+              : "border-[#E7E5E4]"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold">
+                Books + Payroll Combo
+                {combo && comboPartner ? " (Partner)" : ""}
+              </p>
+              <p className="text-[12px] text-[#78716C] mt-1 leading-relaxed">
+                LedgerPro books + Nexvar Pay Growth payroll. Bank import
+                &amp; bank feeds + automatic payroll sync included.
+                Includes 2 employees, +$2/employee/month after that.
+                CAD, before tax.
+              </p>
+            </div>
+            <p className="text-2xl font-extrabold tracking-[-0.02em] whitespace-nowrap">
+              ${annual ? 450 : 45}
+              <span className="text-xs font-medium text-[#A8A29E]">
+                {annual ? "/yr" : "/mo"}
+              </span>
+            </p>
+          </div>
+          {combo && !onTrial ? (
+            <span className="inline-flex rounded-[9px] bg-[#F0EFED] text-[#A8A29E] text-xs font-semibold px-4 py-2">
+              Current plan — {comboPartner ? "$35" : "$45"}/month
+              {annual ? " billed annually" : ""}, includes 2 employees
+            </span>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <UpgradePlanButton
+                  planId="combo"
+                  label={
+                    comboPreselected
+                      ? "Subscribe to Combo — $45/month"
+                      : "Switch to Combo — $45/month"
+                  }
+                  annual={annual}
+                  hasActiveSubscription={hasActiveSubscription}
+                  planName="Books + Payroll Combo"
+                />
+                <span className="text-[11px] text-[#15803D] font-semibold">
+                  Separately $52/month — save $7
+                </span>
+              </div>
+              <div className="border-t border-[#F0EFED] pt-3 space-y-2">
+                <label className="text-[12px] font-semibold text-[#44403C] block">
+                  Partner firm code
+                  <span className="text-[#A8A29E] font-normal">
+                    {" "}
+                    — $35/month combo for partner-firm clients
+                  </span>
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    className="border border-[#D6D3D1] rounded-lg px-3 py-2 text-sm bg-white font-mono"
+                    value={partnerCode}
+                    onChange={(e) => setPartnerCode(e.target.value)}
+                    maxLength={128}
+                    autoComplete="off"
+                    placeholder="Partner firm code"
+                  />
+                  <UpgradePlanButton
+                    planId="combo_partner"
+                    label="Switch to Partner Combo — $35/month"
+                    annual={annual}
+                    hasActiveSubscription={hasActiveSubscription}
+                    planName="Books + Payroll Combo (Partner)"
+                    partnerCode={partnerCode.trim() || undefined}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

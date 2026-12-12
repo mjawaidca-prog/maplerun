@@ -16,7 +16,7 @@ import { updatePayrollSettings } from "@/lib/actions/company";
 import { normalizeMapping, type MappingMode } from "@/lib/ledgerpro-journal";
 import Link from "next/link";
 
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<{ tab?: string; plan?: string }>;
 
 export default async function CompanySettingsPage({ searchParams }: { searchParams: SearchParams }) {
   const currentUser = await requireCompany();
@@ -24,7 +24,7 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
   const company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) return null;
 
-  const { tab: rawTab } = await searchParams;
+  const { tab: rawTab, plan: preselectedPlan } = await searchParams;
   const activeTab = rawTab ?? "profile";
   const plan: Plan = (company.plan as Plan) ?? "growth";
   const meta = PLAN_META[plan];
@@ -258,8 +258,16 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
               <span className="text-base font-bold block mb-1">Current plan</span>
               <div className="flex items-center gap-3 mt-3">
                 <span className="w-3 h-3 rounded-full" style={{ background: meta.dot }} />
-                <span className="text-lg font-bold">{plan.charAt(0).toUpperCase() + plan.slice(1)}</span>
-                <span className="text-sm text-[#78716C]">{meta.price}/mo base + {perEmployeeLabel}/employee, before tax</span>
+                <span className="text-lg font-bold">
+                  {company.combo
+                    ? `Books + Payroll Combo${company.comboPartner ? " (Partner)" : ""}`
+                    : plan.charAt(0).toUpperCase() + plan.slice(1)}
+                </span>
+                <span className="text-sm text-[#78716C]">
+                  {company.combo
+                    ? `${company.comboPartner ? "$35" : "$45"}/mo, includes 2 employees, +$2/employee/month after that, before tax`
+                    : `${meta.price}/mo base + ${perEmployeeLabel}/employee, before tax`}
+                </span>
               </div>
             </div>
             <div className="border-t border-[#F0EFED] pt-4 space-y-3">
@@ -274,6 +282,9 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
             currentPlan={plan}
             onTrial={onTrial}
             hasActiveSubscription={canUpgradeInPlace}
+            combo={company.combo}
+            comboPartner={company.comboPartner}
+            preselectedPlan={preselectedPlan}
           />
 
           <div className="bg-white border border-[#E7E5E4] rounded-[14px] p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] space-y-3">

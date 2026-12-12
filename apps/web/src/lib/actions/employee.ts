@@ -11,6 +11,7 @@ import { requireCompany } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { encrypt } from "@/lib/encryption";
 import { compEmployeeCapBlock, isCompedAccountant } from "@/lib/plan-access";
+import { syncComboEmployeeQuantity } from "@/lib/combo-trueup";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -137,6 +138,10 @@ export async function createEmployee(formData: FormData) {
     },
   });
 
+  // Combo true-up (failure-isolated, combo-only): per-employee
+  // quantity follows active headcount, floored at 2.
+  await syncComboEmployeeQuantity(companyId);
+
   revalidatePath("/employees");
   redirect("/employees");
 }
@@ -253,6 +258,14 @@ export async function updateEmployee(formData: FormData) {
     data: updateData,
   });
 
+  // Combo true-up only when this save actually flipped active status.
+  if (
+    updateData.active !== undefined &&
+    updateData.active !== employee.active
+  ) {
+    await syncComboEmployeeQuantity(companyId);
+  }
+
   revalidatePath("/employees");
   redirect("/employees");
 }
@@ -274,6 +287,8 @@ export async function terminateEmployee(formData: FormData) {
     // ROE and final-pay work (Wave 2) key off terminationDate.
     data: { active: false, terminationDate: new Date() },
   });
+
+  await syncComboEmployeeQuantity(companyId);
 
   revalidatePath("/app/employees");
 }
@@ -338,7 +353,9 @@ export async function deleteEmployee(formData: FormData) {
   if (!id) throw new Error("Employee ID is required.");
   const employee = await prisma.employee.findUnique({ where: { id } });
   if (!employee || employee.companyId !== companyId) throw new Error("Employee not found.");
+  const wasActive = employee.active;
   await prisma.employee.delete({ where: { id } });
+  if (wasActive) await syncComboEmployeeQuantity(companyId);
   revalidatePath("/employees");
 }
 
