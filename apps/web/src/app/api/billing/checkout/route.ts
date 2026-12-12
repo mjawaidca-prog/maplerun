@@ -13,7 +13,12 @@
 
 import { NextResponse } from "next/server";
 import { stripe, getPlan } from "@/lib/stripe";
-import { buildCheckoutLineItems } from "@/lib/billing";
+import {
+  buildCheckoutLineItems,
+  checkoutTaxParams,
+  stripeTaxEnabled,
+  STRIPE_TAX_ENV,
+} from "@/lib/billing";
 import { prisma } from "@/lib/prisma";
 import { requireCompany, requireRole } from "@/lib/session";
 
@@ -46,11 +51,20 @@ export async function POST(request: Request) {
 
   const origin = request.headers.get("origin") ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
+  // GST/HST via Stripe Tax — inert until Muhammad enables Stripe Tax
+  // in the Dashboard AND sets STRIPE_TAX_ENABLED=true (lib/billing.ts).
+  // billing_address_collection "required" already collects the address
+  // Stripe Tax needs to determine the customer's province.
+  const taxEnabled = stripeTaxEnabled(process.env[STRIPE_TAX_ENV]);
+
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       billing_address_collection: "required",
-      line_items: buildCheckoutLineItems(plan, employeeCount, !!annual),
+      ...checkoutTaxParams(taxEnabled),
+      line_items: buildCheckoutLineItems(plan, employeeCount, !!annual, {
+        taxEnabled,
+      }),
       metadata: {
         companyId,
         planId,

@@ -17,6 +17,11 @@ import {
   subscriptionInterval,
   buildSubscriptionItemReplacement,
   upgradeCompanyUpdate,
+  stripeTaxEnabled,
+  checkoutTaxParams,
+  portalConfigurationParams,
+  STRIPE_PORTAL_CONFIGURATION_ENV,
+  SAAS_TAX_CODE,
 } from "../src/lib/billing";
 import { getPlan } from "../src/lib/stripe";
 import type Stripe from "stripe";
@@ -279,5 +284,101 @@ describe("upgradeCompanyUpdate", () => {
         subscriptionStatus: "active",
       }),
     ).toBeNull();
+  });
+});
+
+describe("Stripe Tax (GST/HST) gating", () => {
+  it("is off unless the env var is exactly true", () => {
+    expect(stripeTaxEnabled(undefined)).toBe(false);
+    expect(stripeTaxEnabled("")).toBe(false);
+    expect(stripeTaxEnabled("1")).toBe(false);
+    expect(stripeTaxEnabled("yes")).toBe(false);
+    expect(stripeTaxEnabled("true")).toBe(true);
+    expect(stripeTaxEnabled(" TRUE ")).toBe(true);
+  });
+
+  it("tax off: checkout params and line items carry no tax fields (live behaviour unchanged)", () => {
+    expect(checkoutTaxParams(false)).toEqual({});
+    const items = buildCheckoutLineItems(growth, 3, false, { taxEnabled: false });
+    for (const item of items) {
+      expect(item.price_data?.tax_behavior).toBeUndefined();
+      expect(item.price_data?.product_data?.tax_code).toBeUndefined();
+    }
+    // Default (no options) is also tax-free, as before this change.
+    const legacy = buildCheckoutLineItems(growth, 3, false);
+    expect(legacy).toEqual(items);
+  });
+
+  it("tax on: automatic_tax + tax id collection, exclusive prices with SaaS tax code", () => {
+    expect(checkoutTaxParams(true)).toEqual({
+      automatic_tax: { enabled: true },
+      tax_id_collection: { enabled: true },
+    });
+    const items = buildCheckoutLineItems(accountant, 4, true, { taxEnabled: true });
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      expect(item.price_data?.tax_behavior).toBe("exclusive");
+      expect(item.price_data?.product_data?.tax_code).toBe(SAAS_TAX_CODE);
+    }
+    // Amounts are untouched by tax: annual stays 10x monthly, tax on top.
+    expect(items[0].price_data?.unit_amount).toBe(49000);
+    expect(items[1].price_data?.unit_amount).toBe(1500);
+    expect(items[1].quantity).toBe(4);
+  });
+});
+
+describe("paid upgrade paths still raise the plan", () => {
+  it("webhook checkout completion records the purchased higher plan", () => {
+    const update = checkoutCompletionCompanyUpdate({
+      planId: "accountant",
+      customerId: "cus_1",
+      subscriptionId: "sub_1",
+      subscriptionStatus: "active",
+    });
+    expect(update?.plan).toBe("accountant");
+    expect(update?.trialEndsAt).toBeNull();
+  });
+
+  it("in-place paid upgrade records the new higher plan", () => {
+    const update = upgradeCompanyUpdate({
+      planId: "accountant",
+      subscriptionId: "sub_1",
+      subscriptionStatus: "active",
+    });
+    expect(update?.plan).toBe("accountant");
+  });
+});
+
+describe("portal configuration (separate Pay/LedgerPro portals)", () => {
+  it("env var name", () => {
+    expect(STRIPE_PORTAL_CONFIGURATION_ENV).toBe(
+      "STRIPE_PORTAL_CONFIGURATION_ID",
+    );
+  });
+
+  it("unset/blank env omits configuration (account default, as before)", () => {
+    expect(portalConfigurationParams(undefined)).toEqual({});
+    expect(portalConfigurationParams(null)).toEqual({});
+    expect(portalConfigurationParams("")).toEqual({});
+    expect(portalConfigurationParams("   ")).toEqual({});
+  });
+
+  it("set env passes the configuration ID (trimmed)", () => {
+    expect(portalConfigurationParams("bpc_1AbC2dEf")).toEqual({
+      configuration: "bpc_1AbC2dEf",
+    });
+    expect(portalConfigurationParams("  bpc_1AbC2dEf  ")).toEqual({
+      configuration: "bpc_1AbC2dEf",
+    });
+  });
+
+  it("malformed env throws instead of silently using the default portal", () => {
+    // Falling back could open a portal with plan-switching enabled,
+    // which would desync Company.plan / per-employee pricing.
+    expect(() => portalConfigurationParams("price_123")).toThrow(
+      /STRIPE_PORTAL_CONFIGURATION_ID/,
+    );
+    expect(() => portalConfigurationParams("bpc_")).toThrow();
+    expect(() => portalConfigurationParams("bpc_has space")).toThrow();
   });
 });

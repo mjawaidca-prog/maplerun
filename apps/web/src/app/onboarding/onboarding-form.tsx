@@ -9,6 +9,7 @@ export function OnboardingForm({ email }: { email: string }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [businessNumber, setBusinessNumber] = useState("");
+  const [compCode, setCompCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +20,7 @@ export function OnboardingForm({ email }: { email: string }) {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, slug, businessNumber: businessNumber || undefined }),
+        body: JSON.stringify({ name, slug, businessNumber: businessNumber || undefined, compCode: compCode.trim() || undefined }),
       });
       if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? "Failed to create company"); }
       router.push("/app");
@@ -89,6 +90,18 @@ export function OnboardingForm({ email }: { email: string }) {
                 />
               </div>
               <p className="text-xs text-[#A8A29E] mt-1.5">Letters, numbers and hyphens only.</p>
+            </div>
+
+            <div>
+              <label className="text-[13px] font-semibold text-[#44403C] block mb-1.5">
+                Partner code <span className="text-[#A8A29E] font-normal">— only if Nexvar gave you one</span>
+              </label>
+              <input
+                className="w-full border border-[#D6D3D1] rounded-lg px-3.5 py-[11px] text-sm bg-white font-mono disabled:opacity-50"
+                value={compCode} onChange={(e) => setCompCode(e.target.value)}
+                maxLength={128} disabled={submitting} autoComplete="off"
+                placeholder="Optional"
+              />
             </div>
 
             {error && <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2 text-xs text-destructive">{error}</div>}

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { PLAN_META, type Plan } from "@/lib/plan";
 import { getPlan } from "@/lib/stripe";
 import { hasActiveSubscription } from "@/lib/trial";
-import { BillingUpgradeCards } from "@/components/upgrade-plan-button";
+import { BillingUpgradeCards, ManageBillingButton } from "@/components/upgrade-plan-button";
 import { PlanSwitcher } from "@/components/plan-switcher";
 import { PayGroupsManager } from "@/components/pay-groups-manager";
 import { LedgerProIntegrations } from "@/components/ledgerpro-integrations";
@@ -259,13 +259,14 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
               <div className="flex items-center gap-3 mt-3">
                 <span className="w-3 h-3 rounded-full" style={{ background: meta.dot }} />
                 <span className="text-lg font-bold">{plan.charAt(0).toUpperCase() + plan.slice(1)}</span>
-                <span className="text-sm text-[#78716C]">{meta.price}/mo base + {perEmployeeLabel}/employee</span>
+                <span className="text-sm text-[#78716C]">{meta.price}/mo base + {perEmployeeLabel}/employee, before tax</span>
               </div>
             </div>
-            <div className="border-t border-[#F0EFED] pt-4 space-y-2">
+            <div className="border-t border-[#F0EFED] pt-4 space-y-3">
               <p className="text-[13px] text-muted-foreground leading-relaxed">
-                Billing is handled through Stripe. Choose monthly or annual billing, then select a plan to complete checkout.
+                Billing is handled through Stripe. Prices are in CAD, before tax. Choose monthly or annual billing, then select a plan to complete checkout.
               </p>
+              {company.stripeCustomerId && <ManageBillingButton />}
             </div>
           </div>
 
@@ -274,6 +275,29 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
             onTrial={onTrial}
             hasActiveSubscription={canUpgradeInPlace}
           />
+
+          <div className="bg-white border border-[#E7E5E4] rounded-[14px] p-[22px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] space-y-3">
+            <span className="text-base font-bold block">Your data</span>
+            <p className="text-[13px] text-muted-foreground leading-relaxed">
+              Download your employee list and pay history as CSV files at any
+              time — including after cancelling. SINs and bank details are
+              never included in exports.
+            </p>
+            <div className="flex gap-2">
+              <a
+                href="/api/company/export?type=employees"
+                className="inline-flex rounded-[9px] border border-[#D6D3D1] bg-white text-[#1C1917] hover:border-[#B3261E] text-xs font-semibold px-4 py-2 transition-colors"
+              >
+                Employees (CSV)
+              </a>
+              <a
+                href="/api/company/export?type=pay-history"
+                className="inline-flex rounded-[9px] border border-[#D6D3D1] bg-white text-[#1C1917] hover:border-[#B3261E] text-xs font-semibold px-4 py-2 transition-colors"
+              >
+                Pay history (CSV)
+              </a>
+            </div>
+          </div>
         </div>
       )}
     </div>
