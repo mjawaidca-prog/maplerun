@@ -3,6 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
+import {
+  clearPlanIntentCookieValue,
+  postOnboardingPath,
+  readPlanIntent,
+} from "@/lib/plan-intent";
 
 export function OnboardingForm({
   email,
@@ -30,7 +35,11 @@ export function OnboardingForm({
         body: JSON.stringify({ name, slug, businessNumber: businessNumber || undefined, compCode: compCode.trim() || undefined }),
       });
       if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? "Failed to create company"); }
-      router.push("/app");
+      // Combo signup intent: land on Billing with combo preselected
+      // (trial unchanged until checkout); otherwise the app home.
+      const intent = readPlanIntent(document.cookie);
+      if (intent) document.cookie = clearPlanIntentCookieValue();
+      router.push(postOnboardingPath(intent));
     } catch (err) { setError(err instanceof Error ? err.message : "Something went wrong"); }
     finally { setSubmitting(false); }
   }

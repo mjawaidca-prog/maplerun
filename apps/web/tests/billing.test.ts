@@ -101,6 +101,8 @@ describe("checkoutCompletionCompanyUpdate", () => {
     });
     expect(update).toEqual({
       plan: "growth",
+      combo: false,
+      comboPartner: false,
       stripeCustomerId: "cus_1",
       stripeSubscriptionId: "sub_1",
       subscriptionStatus: "active",
@@ -253,6 +255,8 @@ describe("upgradeCompanyUpdate", () => {
     });
     expect(update).toEqual({
       plan: "growth",
+      combo: false,
+      comboPartner: false,
       stripeSubscriptionId: "sub_1",
       subscriptionStatus: "active",
       trialEndsAt: null,

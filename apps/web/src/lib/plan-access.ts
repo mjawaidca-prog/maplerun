@@ -186,6 +186,24 @@ export function isCompCode(
   return matchesCodeList(candidate, envValue);
 }
 
+/** Env var holding combo partner-firm codes ($35/mo combo price). */
+export const COMBO_PARTNER_CODES_ENV = "NEXVAR_COMBO_PARTNER_CODES";
+
+/**
+ * True when `candidate` matches a combo partner code. Same mechanics
+ * as comp codes (comma list, min 16 chars, SHA-256 constant-time,
+ * case-insensitive) but a SEPARATE list: a combo partner code only
+ * unlocks the $35 combo price at checkout/upgrade — it grants no
+ * free plan and no trial extension, and must never reuse a comp or
+ * partner-trial code.
+ */
+export function isComboPartnerCode(
+  candidate: string | null | undefined,
+  envValue: string | null | undefined,
+): boolean {
+  return matchesCodeList(candidate, envValue);
+}
+
 /** True when `candidate` matches a partner-introduced trial code. */
 export function isPartnerTrialCode(
   candidate: string | null | undefined,

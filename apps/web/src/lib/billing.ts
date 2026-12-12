@@ -199,14 +199,24 @@ export function checkoutCompletionCompanyUpdate(input: {
   subscriptionStatus: string;
 }): {
   plan: string;
+  combo: boolean;
+  comboPartner: boolean;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
   subscriptionStatus: string;
   trialEndsAt: null;
 } | null {
-  if (!input.planId || !getPlan(input.planId)) return null;
+  if (!input.planId) return null;
+  // Combo (lib/combo.ts): entitlement flag + plan="growth", never a
+  // tier. A standalone purchase clears any combo flags — the company
+  // bought its way out of the bundle, and LedgerPro drops via its own
+  // webhook handling of the same subscription.
+  const combo = input.planId === "combo" || input.planId === "combo_partner";
+  if (!combo && !getPlan(input.planId)) return null;
   return {
-    plan: input.planId,
+    plan: combo ? "growth" : input.planId,
+    combo,
+    comboPartner: input.planId === "combo_partner",
     stripeCustomerId: input.customerId,
     stripeSubscriptionId: input.subscriptionId,
     subscriptionStatus: input.subscriptionStatus,
@@ -326,15 +336,167 @@ export function upgradeCompanyUpdate(input: {
   subscriptionStatus: string;
 }): {
   plan: string;
+  combo: boolean;
+  comboPartner: boolean;
   stripeSubscriptionId: string;
   subscriptionStatus: string;
   trialEndsAt: null;
 } | null {
-  if (!input.planId || !getPlan(input.planId)) return null;
+  if (!input.planId) return null;
+  // Combo switches record plan="growth" + flags; switching FROM combo
+  // to a standalone plan (including standalone Growth) clears them.
+  const combo = input.planId === "combo" || input.planId === "combo_partner";
+  if (!combo && !getPlan(input.planId)) return null;
   return {
-    plan: input.planId,
+    plan: combo ? "growth" : input.planId,
+    combo,
+    comboPartner: input.planId === "combo_partner",
     stripeSubscriptionId: input.subscriptionId,
     subscriptionStatus: input.subscriptionStatus,
     trialEndsAt: null,
   };
+}
+
+/**
+ * The Company update a subscription.updated event must persist.
+ * Status/ids always sync (existing behaviour). Combo flags sync from
+ * the subscription metadata our own checkout/upgrade routes stamp:
+ * app="nexvar-combo" + a combo planId sets them (plan="growth"); a
+ * known standalone planId clears them (combo → standalone switch made
+ * anywhere our metadata travelled with it). Metadata naming neither
+ * (legacy subscriptions, dashboard edits) leaves plan and flags
+ * untouched — plan sync rules do not change for existing customers.
+ */
+export function subscriptionUpdatedCompanyUpdate(input: {
+  metadata: Record<string, string> | null | undefined;
+  customerId: string | null;
+  subscriptionId: string;
+  subscriptionStatus: string;
+}): {
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string;
+  subscriptionStatus: string;
+  plan?: string;
+  combo?: boolean;
+  comboPartner?: boolean;
+} {
+  const base = {
+    stripeCustomerId: input.customerId,
+    stripeSubscriptionId: input.subscriptionId,
+    subscriptionStatus: input.subscriptionStatus,
+  };
+  const planId = input.metadata?.planId;
+  if (
+    input.metadata?.app === "nexvar-combo" &&
+    (planId === "combo" || planId === "combo_partner")
+  ) {
+    return {
+      ...base,
+      plan: "growth",
+      combo: true,
+      comboPartner: planId === "combo_partner",
+    };
+  }
+  if (planId && getPlan(planId)) {
+    return { ...base, combo: false, comboPartner: false };
+  }
+  return base;
+}
+
+/**
+ * The Company update a subscription.deleted event must persist:
+ * record the cancellation (existing behaviour — trialEndsAt is NOT
+ * restored, ids are NOT cleared) and clear the combo flags: cancel
+ * once stops both products, and LedgerPro drops to its free plan via
+ * its own webhook. Plan stays whatever it was ("growth" for combo).
+ */
+export function subscriptionDeletedCompanyUpdate(input: {
+  customerId: string | null;
+  subscriptionId: string;
+  subscriptionStatus: string;
+}): {
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string;
+  subscriptionStatus: string;
+  combo: false;
+  comboPartner: false;
+} {
+  return {
+    stripeCustomerId: input.customerId,
+    stripeSubscriptionId: input.subscriptionId,
+    subscriptionStatus: input.subscriptionStatus,
+    combo: false,
+    comboPartner: false,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Webhook company resolution (shared Stripe account)
+//
+// Nexvar Pay and LedgerPro share one Stripe account, so BOTH webhook
+// endpoints receive EVERY subscription event. Combo subscriptions carry
+// an app="nexvar-combo" discriminator and LedgerPro's newer standalone
+// subscriptions may carry their own — but LedgerPro standalone events
+// with NO app discriminator also land here, and their metadata
+// companyId names a row in the LedgerPro database, not this one.
+// Feeding that id to prisma.company.update throws P2025 (record not
+// found), the webhook answers 500, and Stripe retries the foreign
+// event for days.
+//
+// The fix: a metadata companyId is only a CANDIDATE. It must be
+// verified to exist in the Pay database before any update; an unknown
+// company means "not our event" — log and ignore (the webhook still
+// answers 200, so Stripe stops retrying). Legacy unstamped Pay
+// subscriptions are unaffected: their companyId exists here and
+// resolves exactly as before.
+// ---------------------------------------------------------------------------
+
+export type WebhookCompanyResolution =
+  | { action: "apply"; companyId: string; via: "metadata" | "subscription" }
+  | {
+      action: "ignore";
+      reason: "missing_company_id" | "unknown_company";
+      companyId: string | null;
+    };
+
+/**
+ * Resolve which Pay company a webhook event may update, verifying
+ * existence through the injected lookups (Prisma in the route, fakes
+ * in tests — this module stays side-effect free).
+ *
+ * Order: the metadata companyId first (verified by id); then, for
+ * subscription events, the recorded stripeSubscriptionId as fallback
+ * (metadata edited in the Dashboard, or a metadata id that names no
+ * Pay row while the subscription itself is recorded here — Stripe
+ * subscription ids are unique account-wide, so a recorded match is
+ * unambiguously ours). No verified company => "ignore", never throw.
+ */
+export async function resolveWebhookCompany(input: {
+  metadataCompanyId: string | null | undefined;
+  stripeSubscriptionId?: string | null | undefined;
+  findCompanyById: (companyId: string) => Promise<{ id: string } | null>;
+  findCompanyBySubscriptionId?: (
+    stripeSubscriptionId: string,
+  ) => Promise<{ id: string } | null>;
+}): Promise<WebhookCompanyResolution> {
+  const candidate = input.metadataCompanyId?.trim() || null;
+
+  if (candidate) {
+    const company = await input.findCompanyById(candidate);
+    if (company) {
+      return { action: "apply", companyId: company.id, via: "metadata" };
+    }
+  }
+
+  const subscriptionId = input.stripeSubscriptionId?.trim() || null;
+  if (subscriptionId && input.findCompanyBySubscriptionId) {
+    const company = await input.findCompanyBySubscriptionId(subscriptionId);
+    if (company) {
+      return { action: "apply", companyId: company.id, via: "subscription" };
+    }
+  }
+
+  return candidate
+    ? { action: "ignore", reason: "unknown_company", companyId: candidate }
+    : { action: "ignore", reason: "missing_company_id", companyId: null };
 }

@@ -50,6 +50,80 @@ const PLANS = [
   },
 ];
 
+/**
+ * Books + Payroll Combo banner — full-width below the 3-card grid,
+ * behind NEXT_PUBLIC_COMBO_ENABLED (default OFF: pricing renders
+ * exactly as before until the flag is set after checkout proof).
+ * CTA carries the combo intent into signup (/signup?plan=combo),
+ * threaded to Billing after onboarding (see lib/plan-intent.ts).
+ */
+function ComboBanner({ annual, fr }: { annual: boolean; fr: boolean }) {
+  if (process.env.NEXT_PUBLIC_COMBO_ENABLED !== "true") return null;
+  const features = [
+    fr ? T.comboSub.fr : T.comboSub.en,
+    fr ? T.comboFeature1.fr : T.comboFeature1.en,
+    annual
+      ? fr
+        ? T.comboFeature2Annual.fr
+        : T.comboFeature2Annual.en
+      : fr
+        ? T.comboFeature2.fr
+        : T.comboFeature2.en,
+    fr ? T.comboFeature3.fr : T.comboFeature3.en,
+  ];
+  return (
+    <div className="relative mt-[18px] border-2 border-[#B3261E] rounded-2xl p-7 bg-white shadow-[0_8px_30px_rgba(179,38,30,0.12)]">
+      <span className="absolute -top-3 left-7 text-[10px] font-bold tracking-[0.05em] bg-[#B3261E] text-white rounded-full px-3 py-1.5">
+        {fr ? T.comboBadge.fr : T.comboBadge.en}
+      </span>
+      <div className="flex flex-wrap items-start justify-between gap-6">
+        <div className="min-w-[260px] flex-1">
+          <p className="text-[15px] font-bold">
+            {fr ? T.comboTitle.fr : T.comboTitle.en}
+          </p>
+          <p className="text-[40px] font-extrabold tracking-[-0.02em] mt-2">
+            {annual
+              ? fr
+                ? T.comboPriceAnnual.fr
+                : T.comboPriceAnnual.en
+              : fr
+                ? T.comboPriceMonthly.fr
+                : T.comboPriceMonthly.en}
+          </p>
+          <p className="text-[13px] text-[#15803D] font-semibold mt-1">
+            {annual
+              ? fr
+                ? T.comboSaveAnnual.fr
+                : T.comboSaveAnnual.en
+              : fr
+                ? T.comboSave.fr
+                : T.comboSave.en}
+          </p>
+          <ul className="list-none my-4 space-y-0">
+            {features.map((f) => (
+              <li
+                key={f}
+                className="text-[13.5px] text-[#44403C] leading-[1.85] flex gap-2.5"
+              >
+                <span className="text-[#16A34A] font-bold">✓</span> {f}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12px] text-[#78716C]">
+            {fr ? T.comboFinePrint.fr : T.comboFinePrint.en}
+          </p>
+        </div>
+        <Link
+          href="/signup?plan=combo"
+          className="text-center py-2.5 px-[18px] rounded-[10px] text-sm font-semibold no-underline bg-[#B3261E] text-white hover:bg-[#8F1D17] self-center"
+        >
+          {fr ? T.comboCTA.fr : T.comboCTA.en}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 export function PricingCards() {
   const [active, setActive] = useState("Growth");
   const [annual, setAnnual] = useState(false);
@@ -162,6 +236,8 @@ export function PricingCards() {
           );
         })}
       </div>
+
+      <ComboBanner annual={annual} fr={fr} />
     </div>
   );
 }

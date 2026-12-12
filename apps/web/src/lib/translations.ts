@@ -34,6 +34,21 @@ export const T = {
   perEmployee: { en: (price: string) => `+ $${price} / employee / month`, fr: (price: string) => `+ ${price} $ / employé / mois` },
   startTrial: { en: "Start 14-day free trial", fr: "Essai gratuit de 14 jours" },
 
+  // Books + Payroll Combo banner (flag-gated NEXT_PUBLIC_COMBO_ENABLED)
+  comboBadge: { en: "BOOKS + PAYROLL COMBO", fr: "COMBO COMPTABILITÉ + PAIE" },
+  comboTitle: { en: "Books + Payroll Combo", fr: "Combo comptabilité + paie" },
+  comboPriceMonthly: { en: "$45/month", fr: "45 $/mois" },
+  comboPriceAnnual: { en: "$450/year", fr: "450 $/an" },
+  comboSub: { en: "LedgerPro books + Nexvar Pay Growth payroll", fr: "Comptabilité LedgerPro + paie Nexvar Pay Growth" },
+  comboFeature1: { en: "Bank import & bank feeds + automatic payroll sync included", fr: "Import bancaire et flux bancaires + synchronisation automatique de la paie inclus" },
+  comboFeature2: { en: "Includes 2 employees, +$2/employee/month after that", fr: "Inclut 2 employés, +2 $/employé/mois ensuite" },
+  comboFeature2Annual: { en: "Includes 2 employees, +$20/employee/year after that", fr: "Inclut 2 employés, +20 $/employé/an ensuite" },
+  comboFeature3: { en: "One signup, one subscription, one invoice — cancel once stops both", fr: "Une inscription, un abonnement, une facture — une annulation arrête les deux" },
+  comboSave: { en: "Separately $52/month — save $7", fr: "Séparément 52 $/mois — économisez 7 $" },
+  comboSaveAnnual: { en: "Separately $520/year — save $70", fr: "Séparément 520 $/an — économisez 70 $" },
+  comboFinePrint: { en: "CAD, before tax. 14-day free trial, no credit card required.", fr: "CAD, avant taxes. Essai gratuit de 14 jours, aucune carte de crédit requise." },
+  comboCTA: { en: "Start combo free trial", fr: "Essai gratuit du combo" },
+
   // Stats bar
   stat1Label: { en: "Automated tests", fr: "Tests automatisés" },
   stat2Label: { en: "Provinces & territories", fr: "Provinces et territoires" },
