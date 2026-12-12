@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { LEDGERPRO_URL, NEXVAR_URL } from "@/lib/seo";
+import { NavAuthLinks } from "@/components/nav-auth-links";
+import { getAuthMode } from "@/lib/auth-mode";
 
 export function MarketingNav() {
   return (
@@ -13,7 +15,7 @@ export function MarketingNav() {
         <Link href="/guides" className="text-sm font-medium text-[#57534E] no-underline hover:text-[#1C1917]">Guides</Link>
         <Link href="/payroll-calculator" className="text-sm font-medium text-[#57534E] no-underline hover:text-[#1C1917]">Payroll Calculator</Link>
         <Link href="/#pricing" className="text-sm font-medium text-[#57534E] no-underline hover:text-[#1C1917]">Pricing</Link>
-        <Link href="/sign-in" className="text-sm font-medium text-[#57534E] no-underline hover:text-[#1C1917]">Sign in</Link>
+        <NavAuthLinks mode={getAuthMode()} />
       </div>
       <Link href="/signup" className="rounded-[10px] bg-[#B3261E] px-[18px] py-2.5 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#8F1D17]">
         Start free trial

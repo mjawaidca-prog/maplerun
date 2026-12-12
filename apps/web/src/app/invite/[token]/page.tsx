@@ -13,6 +13,7 @@ import { getAuthUser } from "@/lib/session";
 import { hashInviteToken, invitationState, normalizeEmail } from "@/lib/team-invite";
 import { acceptTeamInvite } from "@/lib/actions/team";
 import { Logo } from "@/components/logo";
+import { SignOutControl } from "@/components/sign-out-control";
 
 type Params = Promise<{ token: string }>;
 
@@ -121,9 +122,12 @@ export default async function InviteAcceptPage({ params }: { params: Params }) {
           <strong>{user.email}</strong>. Sign out and sign back in with {invite.email} to
           accept it.
         </p>
-        <Link href="/app" className={secondaryBtn}>
-          Back to my companies
-        </Link>
+        <div className="flex items-center gap-4">
+          <SignOutControl variant="light" />
+          <Link href="/app" className={secondaryBtn}>
+            Back to my companies
+          </Link>
+        </div>
       </Shell>
     );
   }

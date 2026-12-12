@@ -10,6 +10,8 @@ import { StructuredData } from "@/components/structured-data";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { PAY_URL } from "@/lib/seo";
+import { NavAuthLinks } from "@/components/nav-auth-links";
+import { getAuthMode } from "@/lib/auth-mode";
 
 export const metadata: Metadata = {
   title: { absolute: "Canadian Payroll Software for Small Business | Nexvar Pay" },
@@ -38,7 +40,7 @@ export default function Home() {
           <a href="#pricing" className="text-sm text-[#57534E] hover:text-[#1C1917] font-medium no-underline">Pricing</a>
           <a href="#calculator" className="text-sm text-[#57534E] hover:text-[#1C1917] font-medium no-underline">Calculator</a>
           <LangToggle />
-          <Link href="/sign-in" className="text-sm text-[#57534E] hover:text-[#1C1917] font-medium no-underline">Sign in</Link>
+          <NavAuthLinks mode={getAuthMode()} />
           <Link href="/signup" className="inline-flex items-center gap-2 px-[18px] py-2.5 rounded-[10px] bg-[#B3261E] text-white text-sm font-semibold no-underline hover:bg-[#8F1D17] transition-colors">
             14-day free trial →
           </Link>
