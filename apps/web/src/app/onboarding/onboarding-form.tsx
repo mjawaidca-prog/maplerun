@@ -4,7 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
 
-export function OnboardingForm({ email }: { email: string }) {
+export function OnboardingForm({
+  email,
+  signOutControl,
+}: {
+  email: string;
+  /** Server-rendered sign-out button (see onboarding/page.tsx). */
+  signOutControl?: React.ReactNode;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -116,7 +123,15 @@ export function OnboardingForm({ email }: { email: string }) {
           </form>
         </div>
 
-        <p className="text-center text-xs text-[#A8A29E]">Signed in as {email}</p>
+        <div className="flex items-center justify-center gap-2 text-xs text-[#A8A29E]">
+          <span>Signed in as {email}</span>
+          {signOutControl ? (
+            <>
+              <span aria-hidden="true">·</span>
+              {signOutControl}
+            </>
+          ) : null}
+        </div>
       </div>
     </div>
   );
