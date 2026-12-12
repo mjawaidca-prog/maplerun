@@ -2,6 +2,47 @@
 
 import { useState } from "react";
 
+/** Plan tiers in ascending order, for Upgrade vs Switch labelling. */
+const PLAN_ORDER = ["solo", "growth", "accountant"];
+
+/**
+ * Opens the Stripe Customer Portal (/api/billing/portal): cancel the
+ * subscription, update the payment method, download invoices. Only
+ * rendered when the company has a Stripe customer on file.
+ */
+export function ManageBillingButton() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleClick() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/billing/portal", { method: "POST" });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+      else setError(data.error ?? "Failed to open the billing portal");
+    } catch {
+      setError("Network error — try again");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div>
+      <button
+        onClick={handleClick}
+        disabled={loading}
+        className="inline-flex rounded-[9px] border border-[#D6D3D1] bg-white text-[#1C1917] hover:border-[#B3261E] text-xs font-semibold px-4 py-2 transition-colors disabled:opacity-50"
+      >
+        {loading ? "Opening…" : "Manage billing / cancel subscription"}
+      </button>
+      {error && <p className="text-[10px] text-[#B3261E] mt-1">{error}</p>}
+    </div>
+  );
+}
+
 function formatCad(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -204,7 +245,13 @@ export function BillingUpgradeCards({
               ) : (
                 <UpgradePlanButton
                   planId={p.id}
-                  label={isCurrent ? `Subscribe to ${p.name}` : `Upgrade to ${p.name}`}
+                  label={
+                    isCurrent
+                      ? `Subscribe to ${p.name}`
+                      : PLAN_ORDER.indexOf(p.id) > PLAN_ORDER.indexOf(currentPlan)
+                        ? `Upgrade to ${p.name}`
+                        : `Switch to ${p.name}`
+                  }
                   annual={annual}
                   hasActiveSubscription={hasActiveSubscription}
                   planName={p.name}

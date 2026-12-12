@@ -82,7 +82,9 @@ export function trialGate(company: TrialCompany, now: Date = new Date()): TrialG
 export function trialBlockMessage(gate: TrialGate): string | null {
   switch (gate.state) {
     case "ended":
-      return "Your 14-day free trial has ended. Upgrade to a paid plan to continue running payroll.";
+      // Neutral wording: standard trials run 14 days, partner-
+      // introduced trials 30 (lib/plan-access.ts).
+      return "Your free trial has ended. Upgrade to a paid plan to continue running payroll.";
     case "exhausted":
       return `Free trial limit reached (${gate.used}/${gate.max} pay runs used). Upgrade your plan to finalize more pay runs.`;
     case "subscription_inactive":

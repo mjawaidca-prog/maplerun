@@ -10,8 +10,36 @@
 import { requireCompany } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { encrypt } from "@/lib/encryption";
+import { compEmployeeCapBlock, isCompedAccountant } from "@/lib/plan-access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+
+/**
+ * Free partner Accountant comp cap (lib/plan-access.ts): a comped
+ * company may have at most COMP_EMPLOYEE_CAP active employees.
+ * Paying/trial companies are uncapped and skip the count query.
+ * Throws with the user-facing message when the add/reactivation
+ * would exceed the cap. (The New Employee page pre-checks the same
+ * rule so the message is visible before the form is filled in;
+ * production server-action errors are redacted.)
+ */
+async function assertCompEmployeeCap(companyId: string): Promise<void> {
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: {
+      plan: true,
+      trialEndsAt: true,
+      maxFreePayRuns: true,
+      subscriptionStatus: true,
+    },
+  });
+  if (!company || !isCompedAccountant(company)) return;
+  const activeCount = await prisma.employee.count({
+    where: { companyId, active: true },
+  });
+  const block = compEmployeeCapBlock(company, activeCount);
+  if (block) throw new Error(block);
+}
 
 export async function createEmployee(formData: FormData) {
   const { companyId } = await requireCompany();
@@ -50,6 +78,9 @@ export async function createEmployee(formData: FormData) {
       throw new Error("Invalid pay group.");
     }
   }
+
+  // New employees start active — enforce the comp cap before insert.
+  await assertCompEmployeeCap(companyId);
 
   const employee = await prisma.employee.create({
     data: {
@@ -153,6 +184,12 @@ export async function updateEmployee(formData: FormData) {
   if (formData.has("active")) {
     updateData.active = formData.get("active") === "true";
     if (updateData.active) updateData.terminationDate = null;
+  }
+
+  // Reactivating an inactive employee counts against the comp cap
+  // exactly like adding a new one.
+  if (updateData.active === true && employee.active === false) {
+    await assertCompEmployeeCap(companyId);
   }
 
   // Wave 1 PR E+F — employment facts, vacation policy, pay terms,

@@ -29,8 +29,10 @@ import {
   buildSubscriptionItemReplacement,
   planPeriodTotal,
   stripeId,
+  stripeTaxEnabled,
   subscriptionInterval,
   upgradeCompanyUpdate,
+  STRIPE_TAX_ENV,
 } from "@/lib/billing";
 import { ensurePlanPrices } from "@/lib/stripe-catalog";
 import { prisma } from "@/lib/prisma";
@@ -134,6 +136,13 @@ export async function POST(request: Request) {
         employeePriceId,
         employeeCount,
       }),
+      // GST/HST via Stripe Tax when enabled (lib/billing.ts): the
+      // subscription — and therefore the proration invoice below and
+      // every renewal — calculates tax on top of the before-tax
+      // prices. Inert while STRIPE_TAX_ENABLED is unset.
+      ...(stripeTaxEnabled(process.env[STRIPE_TAX_ENV])
+        ? { automatic_tax: { enabled: true } }
+        : {}),
       proration_behavior: "create_prorations",
       // A payment problem must surface as an incomplete update rather
       // than silently half-applying the plan change.

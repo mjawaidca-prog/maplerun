@@ -34,12 +34,22 @@ vi.mock("@/lib/prisma", () => ({
       findUnique: async ({ where }: { where: { id: string } }) =>
         where.id === "pg_1" ? { id: "pg_1", companyId: "co_1" } : null,
     },
+    company: {
+      // Standard trial company — not comped, so no cap applies.
+      findUnique: async () => ({
+        plan: "growth",
+        trialEndsAt: new Date("2027-01-01T00:00:00Z"),
+        maxFreePayRuns: 2,
+        subscriptionStatus: null,
+      }),
+    },
     employee: {
+      count: async () => 0,
       create: async ({ data }: { data: Record<string, unknown> }) => {
         h.created = data;
         return { id: "emp_new", ...data };
       },
-      findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, companyId: "co_1" }),
+      findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, companyId: "co_1", active: true }),
       update: async ({ data }: { data: Record<string, unknown> }) => {
         h.updates.push(data);
         return {};

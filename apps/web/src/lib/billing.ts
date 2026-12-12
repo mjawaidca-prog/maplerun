@@ -8,10 +8,97 @@
 import type Stripe from "stripe";
 import { getPlan, type PlanDefinition } from "./stripe";
 
+// ---------------------------------------------------------------------------
+// GST/HST (Stripe Tax) — OFF unless Muhammad enables it
+//
+// Prices are quoted "before tax", so tax must be ADDED at checkout
+// (tax_behavior "exclusive"), never carved out of the price. The
+// recommended mechanism is Stripe Tax (automatic_tax) rather than
+// hand-maintained per-province tax rates: Stripe applies the correct
+// GST/HST/QST/PST treatment from the customer's address and our tax
+// registrations, and keeps rates current. Manual tax_rates would mean
+// us determining each customer's province, creating/maintaining a rate
+// object per jurisdiction, and owning every rate change.
+//
+// Everything tax-related is gated on STRIPE_TAX_ENABLED=true so
+// deploying this code changes NOTHING live until Muhammad has (a)
+// enabled Stripe Tax + added registrations in the Dashboard and (b)
+// set the env var. Commission base note: partner/agent commission is
+// on collected revenue BEFORE tax — tax collected is a remittance
+// liability, not revenue, and must be excluded from commission math.
+//
+// Stripe product tax code txcd_10103001 = "Software as a Service
+// (SaaS) - Business Use" (hosted software sold to businesses).
+// ---------------------------------------------------------------------------
+
+/** Env var that turns Stripe Tax on. Anything but "true" = off. */
+export const STRIPE_TAX_ENV = "STRIPE_TAX_ENABLED";
+
+/** Stripe Tax product tax code for Nexvar Pay (SaaS, business use). */
+export const SAAS_TAX_CODE = "txcd_10103001";
+
+export function stripeTaxEnabled(
+  envValue: string | null | undefined,
+): boolean {
+  return envValue?.trim().toLowerCase() === "true";
+}
+
+/**
+ * The Checkout Session fields that enable Stripe Tax, or an empty
+ * object when tax is off (session params then byte-identical to the
+ * pre-tax behaviour). tax_id_collection lets business customers enter
+ * their GST/HST (and QST) number so Stripe Tax can apply the right
+ * treatment and print it on the invoice.
+ */
+export function checkoutTaxParams(enabled: boolean): {
+  automatic_tax?: { enabled: true };
+  tax_id_collection?: { enabled: true };
+} {
+  if (!enabled) return {};
+  return {
+    automatic_tax: { enabled: true },
+    tax_id_collection: { enabled: true },
+  };
+}
+
 /**
  * Normalise a Stripe reference that may arrive as a bare id string, an
  * expanded object, or nothing.
  */
+/**
+ * Env var holding this product's Stripe Customer Portal configuration
+ * ID (bpc_...). Nexvar Pay and LedgerPro share one Stripe account but
+ * need OPPOSITE portal behaviour: Pay plan-switching must be OFF (a
+ * portal-side switch would desync Company.plan and per-employee
+ * pricing), LedgerPro's may be ON (its webhook syncs it). Each
+ * product's Vercel project sets this var to its own configuration;
+ * same var name in both projects is fine — they are separate.
+ */
+export const STRIPE_PORTAL_CONFIGURATION_ENV =
+  "STRIPE_PORTAL_CONFIGURATION_ID";
+
+/**
+ * The `configuration` field for billingPortal.sessions.create, or an
+ * empty object when the env var is unset/blank (session params then
+ * byte-identical to before: Stripe uses the account-default portal
+ * configuration). A set-but-malformed value THROWS rather than
+ * silently falling back to the default: if the var is set, a specific
+ * portal was intended, and quietly opening the default (which might
+ * allow plan-switching) is worse than a loud configuration error.
+ */
+export function portalConfigurationParams(
+  envValue: string | null | undefined,
+): { configuration?: string } {
+  const id = envValue?.trim();
+  if (!id) return {};
+  if (!/^bpc_[A-Za-z0-9]+$/.test(id)) {
+    throw new Error(
+      `${STRIPE_PORTAL_CONFIGURATION_ENV} is set but is not a Stripe portal configuration ID (expected bpc_...). Fix or unset it in Vercel env.`,
+    );
+  }
+  return { configuration: id };
+}
+
 export function stripeId(
   value: string | { id: string } | null | undefined,
 ): string | null {
@@ -41,18 +128,29 @@ export function buildCheckoutLineItems(
   plan: PlanDefinition,
   employeeCount: number,
   annual: boolean,
+  options?: { taxEnabled?: boolean },
 ): Stripe.Checkout.SessionCreateParams.LineItem[] {
   const interval = annual ? ("year" as const) : ("month" as const);
   const multiplier = annual ? 10 : 1;
   const label = annual ? `${plan.name} (Annual)` : plan.name;
+  // With Stripe Tax on, prices are tax-EXCLUSIVE (tax added on top —
+  // the advertised prices are "before tax") and carry the SaaS tax
+  // code. With tax off, neither field is sent: exactly as before.
+  const taxFields = options?.taxEnabled
+    ? { tax_behavior: "exclusive" as const }
+    : {};
+  const productTaxFields = options?.taxEnabled
+    ? { tax_code: SAAS_TAX_CODE }
+    : {};
 
   const items: Stripe.Checkout.SessionCreateParams.LineItem[] = [
     {
       price_data: {
         currency: "cad",
-        product_data: { name: `Nexvar Pay ${label}` },
+        product_data: { name: `Nexvar Pay ${label}`, ...productTaxFields },
         unit_amount: plan.basePriceCents * multiplier,
         recurring: { interval },
+        ...taxFields,
       },
       quantity: 1,
     },
@@ -62,9 +160,13 @@ export function buildCheckoutLineItems(
     items.push({
       price_data: {
         currency: "cad",
-        product_data: { name: `Nexvar Pay ${label} — Employees` },
+        product_data: {
+          name: `Nexvar Pay ${label} — Employees`,
+          ...productTaxFields,
+        },
         unit_amount: plan.employeePriceCents * multiplier,
         recurring: { interval },
+        ...taxFields,
       },
       quantity: employeeCount,
     });
