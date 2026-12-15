@@ -22,6 +22,10 @@
  */
 
 import { prisma } from "@/lib/prisma";
+import { decrypt } from "@/lib/encryption";
+import { computeT4Slip, computeT4Summary } from "@/lib/filings/t4-boxes";
+import { buildT4Xml, type T4XmlContact } from "@/lib/filings/t4-xml";
+
 import { requireCompany } from "@/lib/session";
 import {
   addOpeningBalance, box28For, emptySlipAmounts, finalizeSlip,
@@ -255,4 +259,120 @@ export async function getT4Years(): Promise<number[]> {
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+// ─── CRA T4 XML export (schema xmlschm1-27-1) ─────────────────────────────
+// Wires the tested serializer in lib/filings/t4-xml.ts to the report data
+// above (finalized runs + prior-year opening balances). The repo carried
+// the client component (components/t4-xml-export.tsx) without this action,
+// which broke the production type check on Dec 15, 2026.
+
+
+export type ExportT4XmlResult =
+  | { ok: true; filename: string; content: string }
+  | { ok: false; error: string };
+
+export async function exportT4Xml(
+  year: number,
+  contactInput: { contactName: string; areaCode: string; phone: string; email: string },
+): Promise<ExportT4XmlResult> {
+  try {
+    const email = contactInput.email?.trim() ?? "";
+    if (!email) {
+      return { ok: false, error: "Transmitter contact email is required — CRA's T619 requires it." };
+    }
+    // Accept a full 10-digit phone pasted into the phone field and split it.
+    let areaCode = (contactInput.areaCode ?? "").replace(/\D/g, "");
+    let phone = (contactInput.phone ?? "").replace(/\D/g, "");
+    if (phone.length === 10 && areaCode.length === 0) {
+      areaCode = phone.slice(0, 3);
+      phone = phone.slice(3);
+    }
+    if (areaCode.length !== 3 || phone.length !== 7) {
+      return { ok: false, error: "Enter a 3-digit area code and 7-digit phone for the transmitter contact." };
+    }
+    const contact: T4XmlContact = {
+      name: contactInput.contactName?.trim() || "Payroll",
+      areaCode,
+      phone: `${phone.slice(0, 3)}-${phone.slice(3)}`,
+      email,
+    };
+
+    const { companyId } = await requireCompany();
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { name: true, businessNumber: true },
+    });
+    const bn = (company?.businessNumber ?? "").replace(/[\s-]/g, "").toUpperCase();
+    if (!/^\d{9}RP\d{4}$/.test(bn)) {
+      return {
+        ok: false,
+        error:
+          "Set the company's CRA payroll account number (9-digit BN + RP + 4 digits, e.g. 123456789RP0001) in company settings before exporting T4 XML — CRA requires the RP account on every slip and the summary.",
+      };
+    }
+
+    const report = await getT4Report(year);
+    if (report.slips.length === 0) {
+      return { ok: false, error: `No T4 data for ${year} — finalize pay runs or enter prior-year opening balances first.` };
+    }
+
+    const employees = await prisma.employee.findMany({
+      where: { id: { in: report.slips.map((s) => s.employeeId) }, companyId },
+      select: {
+        id: true, firstName: true, lastName: true, sinEncrypted: true,
+        addressLine1: true, addressLine2: true, city: true, province: true, postalCode: true,
+      },
+    });
+    const byId = new Map(employees.map((e) => [e.id, e]));
+
+    const slips = report.slips.map((s) => {
+      const e = byId.get(s.employeeId);
+      return computeT4Slip({
+        surname: e?.lastName ?? s.employeeName,
+        givenName: e?.firstName ?? "",
+        // Decrypted inside the filing path only; never returned to client
+        // except inside the XML file the filer downloads for CRA.
+        sin: e?.sinEncrypted ? decrypt(e.sinEncrypted) : null,
+        addressLine1: e?.addressLine1 ?? undefined,
+        addressLine2: e?.addressLine2 ?? undefined,
+        city: e?.city ?? undefined,
+        provinceOfResidence: e?.province ?? undefined,
+        postalCode: e?.postalCode ?? undefined,
+        provinceOfEmployment: s.province,
+        cppExempt: s.box28.includes("CPP"),
+        eiExempt: s.box28.includes("EI"),
+        employmentIncome: s.box14,
+        cpp: s.box16,
+        cpp2: s.box16A,
+        ei: s.box18,
+        incomeTaxDeducted: s.box22,
+        eiInsurableEarnings: s.box24,
+        cppPensionableEarnings: s.box26,
+        qpipPremiums: s.box55 || undefined,
+        qpipInsurableEarnings: s.box56 || undefined,
+        employerCpp: s.employerCpp,
+        employerCpp2: s.employerCpp2,
+        employerEi: s.employerEi,
+      });
+    });
+
+    const content = buildT4Xml({
+      transmitter: {
+        accountNumber15: bn,
+        language: "E",
+        name1: company?.name ?? report.companyName,
+        countryCode: "CAN",
+        contact,
+      },
+      employer: { bn15: bn, name1: company?.name ?? report.companyName, contact },
+      taxYear: year,
+      slips,
+      summary: computeT4Summary(slips),
+    });
+
+    return { ok: true, filename: `t4-${year}.xml`, content };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "T4 XML export failed." };
+  }
 }
