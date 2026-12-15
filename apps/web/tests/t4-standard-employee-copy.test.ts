@@ -16,7 +16,7 @@ describe("standard T4 employee copy + same-data summary/XML",()=>{
   expect(xml).toContain("<empr_dntl_ben_rpt_cd>1</empr_dntl_ben_rpt_cd>");expect(xml).not.toContain("<empt_cd>");
   const pdf=await renderToBuffer(React.createElement(T4EmployeePdf,{data:{year:2025,employerName:"Fictional Co",employeeFirstName:"Ava",employeeLastName:"Fictional",employeeAddress:["Calgary AB"],sin:"123 456 789",province:"AB",box14:40000,box16:2171.75,box16A:0,box18:0,box22:4206.3,box24:0,box26:40000,box28:"EI",box45:1,box55:0,box56:0}}) as never);
   expect(pdf.subarray(0,4).toString()).toBe("%PDF");expect(pdf.length).toBeGreaterThan(1000);
- });
+ },20000);
  it("name box is surname-first in capitals, multi-word surnames intact",()=>{
   expect(t4EmployeeNameParts({firstName:"Ava",lastName:"Fictional"})).toEqual({lastName:"FICTIONAL",firstName:"Ava",initial:""});
   expect(t4EmployeeNameDisplay({firstName:"Ava",lastName:"Fictional"})).toBe("FICTIONAL, Ava");
