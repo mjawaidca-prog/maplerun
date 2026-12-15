@@ -58,6 +58,7 @@ export type T4Slip = {
 export type T4Report = {
   year: number;
   companyName: string;
+  businessNumber: string | null;
   slips: T4Slip[];
   summary: T4SummaryLines;
   remittancePayments: { id: string; amount: number; paidAt: string; reference: string | null }[];
@@ -78,7 +79,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { name: true },
+    select: { name: true, businessNumber: true },
   });
 
   // Get all finalized pay runs for the year
@@ -228,6 +229,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
   return {
     year,
     companyName: company?.name ?? "Nexvar Pay",
+    businessNumber: company?.businessNumber ?? null,
     slips,
     totals,
     summary,
