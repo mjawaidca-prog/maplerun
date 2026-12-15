@@ -8,6 +8,7 @@ import { requireSession, requireCompany, requireRole } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { normalizeBusinessNumber } from "@/lib/company-bn";
 
 export async function createCompany(formData: FormData) {
   const user = await requireSession();
@@ -63,18 +64,29 @@ export async function createCompany(formData: FormData) {
 
 export async function updateCompany(formData: FormData) {
   const user = await requireCompany();
-  requireRole(user, "OWNER");
+  requireRole(user, "OWNER", "ADMIN");
   const { companyId } = user;
 
-  const name = formData.get("name") as string;
+  const name = (formData.get("name") as string | null)?.trim();
   if (!name) throw new Error("Company name is required.");
+
+  // BN may be a 9-digit business number or the full BN15 payroll
+  // account (123456789RP0001) that T4 XML requires. Blank clears it.
+  const businessNumber = normalizeBusinessNumber(
+    formData.get("businessNumber") as string | null,
+  );
+  if (businessNumber === undefined) {
+    throw new Error(
+      "Enter a 9-digit business number or the full payroll account (e.g. 123456789RP0001).",
+    );
+  }
 
   await prisma.company.update({
     where: { id: companyId },
-    data: { name },
+    data: { name, businessNumber },
   });
 
-  revalidatePath("/app/company");
+  revalidatePath("/company");
 }
 
 /**

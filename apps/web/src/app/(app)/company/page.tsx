@@ -13,7 +13,7 @@ import { PayGroupsManager } from "@/components/pay-groups-manager";
 import { LedgerProIntegrations } from "@/components/ledgerpro-integrations";
 import { TeamManager } from "@/components/team-manager";
 import { canManageTeam, canRemoveMember, invitationState, planAllowsTeamInvites } from "@/lib/team-invite";
-import { updatePayrollSettings } from "@/lib/actions/company";
+import { updateCompany, updatePayrollSettings } from "@/lib/actions/company";
 import { normalizeMapping, type MappingMode } from "@/lib/ledgerpro-journal";
 import Link from "next/link";
 
@@ -147,14 +147,20 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
       {activeTab === "profile" && (
         <div className="grid grid-cols-[1.1fr_1fr] gap-5 items-start">
           <div className="bg-white border border-[#E7E5E4] rounded-[14px] overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            <div className="px-[22px] py-[18px] border-b border-[#F0EFED] flex justify-between items-center">
+            <div className="px-[22px] py-[18px] border-b border-[#F0EFED]">
               <span className="text-base font-bold">Company profile</span>
-              <button className="rounded-[9px] border border-[#D6D3D1] bg-white px-4 py-2 text-[13px] font-semibold">Edit</button>
             </div>
-            <div className="p-[22px] space-y-4">
+            <form action={updateCompany} className="p-[22px] space-y-4">
+              <div>
+                <label htmlFor="company-name" className="text-xs font-semibold text-[#78716C] block mb-1.5">Legal name</label>
+                <input id="company-name" name="name" required defaultValue={company.name} className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white font-sans" />
+              </div>
+              <div>
+                <label htmlFor="company-bn" className="text-xs font-semibold text-[#78716C] block mb-1.5">CRA payroll account (BN + RP)</label>
+                <input id="company-bn" name="businessNumber" defaultValue={company.businessNumber ?? ""} placeholder="123456789RP0001" autoComplete="off" className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white font-sans" />
+                <p className="text-xs text-[#A8A29E] mt-1.5">Full RP account required for T4 slips and CRA XML filing.</p>
+              </div>
               {[
-                ["Legal name", company.name],
-                ["Business Number (BN)", company.businessNumber || "—"],
                 ["Workspace slug", company.slug],
                 ["Status", company.active ? "Active" : "Inactive"],
                 ["Created", company.createdAt.toISOString().slice(0, 10)],
@@ -163,7 +169,8 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
                   <input className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white font-sans" value={v as string} disabled />
                 </div>
               ))}
-            </div>
+              <button type="submit" className="rounded-[9px] border border-[#D6D3D1] bg-white px-4 py-2 text-[13px] font-semibold">Save</button>
+            </form>
           </div>
 
           <div className="bg-white border border-[#E7E5E4] rounded-[14px] overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
