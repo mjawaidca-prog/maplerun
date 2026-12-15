@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { PLAN_META, type Plan } from "@/lib/plan";
 import { getPlan } from "@/lib/stripe";
 import { hasActiveSubscription } from "@/lib/trial";
+import { reconcileCompanyBilling } from "@/lib/billing-reconcile";
 import { BillingUpgradeCards, ManageBillingButton } from "@/components/upgrade-plan-button";
 import { PlanSwitcher } from "@/components/plan-switcher";
 import { PayGroupsManager } from "@/components/pay-groups-manager";
@@ -21,8 +22,15 @@ type SearchParams = Promise<{ tab?: string; plan?: string }>;
 export default async function CompanySettingsPage({ searchParams }: { searchParams: SearchParams }) {
   const currentUser = await requireCompany();
   const { companyId } = currentUser;
-  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  let company = await prisma.company.findUnique({ where: { id: companyId } });
   if (!company) return null;
+
+  // Self-correction: a paying company whose webhook never landed
+  // still looks "on trial" here. Ask Stripe directly and record the
+  // live subscription (lib/billing-reconcile) before rendering.
+  if (await reconcileCompanyBilling(company)) {
+    company = (await prisma.company.findUnique({ where: { id: companyId } })) ?? company;
+  }
 
   const { tab: rawTab, plan: preselectedPlan } = await searchParams;
   const activeTab = rawTab ?? "profile";
