@@ -1,0 +1,5 @@
+/** CRA T4 filing/distribution deadline: last day of February following tax year; if weekend/federal holiday, next business day. */
+function easterSunday(year:number){const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;return new Date(Date.UTC(year,month-1,day));}
+function federalHoliday(d:Date){const y=d.getUTCFullYear(),m=d.getUTCMonth()+1,day=d.getUTCDate(),key=`${m}-${day}`;if(["1-1","7-1","9-30","11-11","12-25","12-26"].includes(key))return true;const goodFriday=new Date(easterSunday(y).getTime()-2*86400000);return d.getTime()===goodFriday.getTime();}
+export function t4FilingDeadline(taxYear:number):Date{let d=new Date(Date.UTC(taxYear+1,2,0));while([0,6].includes(d.getUTCDay())||federalHoliday(d))d=new Date(d.getTime()+86400000);return d;}
+export function formatT4Deadline(taxYear:number){return t4FilingDeadline(taxYear).toLocaleDateString("en-CA",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});}

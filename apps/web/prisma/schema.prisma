@@ -105,6 +105,8 @@ model Company {
   active    Boolean  @default(true)
   plan      String   @default("growth")
   businessNumber    String?
+  /// T4 Box 45 default (1=no dental access ... 5=family); employee may override.
+  t4DentalBenefitsCode Int @default(1)
   /// CRA remitter type (Wave 1 foundation; due-date logic lands in Wave 2):
   /// REGULAR | QUARTERLY | ACCELERATED1 | ACCELERATED2 — null = not yet set
   remitterType      String?
@@ -279,6 +281,10 @@ model Employee {
   /// another province). Null = use PayGroup.defaultProvince. Preview
   /// and finalize resolve per employee: this field ?? group default.
   provinceOfEmployment String?
+  /// T4 Box 45 override; null = company default.
+  t4DentalBenefitsCode Int?
+  /// T4 Box 29 employment code 11-17; null = not applicable/blank.
+  t4EmploymentCode Int?
   /// The pay group this employee belongs to (null = unassigned; unassigned
   /// employees are included in every pay-group run until assigned — Wave 1).
   payGroupId    String?

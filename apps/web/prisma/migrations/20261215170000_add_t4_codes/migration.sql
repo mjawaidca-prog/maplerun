@@ -1,0 +1,3 @@
+ALTER TABLE "Company" ADD COLUMN "t4DentalBenefitsCode" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "Employee" ADD COLUMN "t4DentalBenefitsCode" INTEGER;
+ALTER TABLE "Employee" ADD COLUMN "t4EmploymentCode" INTEGER;
