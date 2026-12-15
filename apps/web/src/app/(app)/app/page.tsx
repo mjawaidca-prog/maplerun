@@ -6,6 +6,7 @@
 import { requireCompany } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { can, type Plan } from "@/lib/plan";
+import { reconcileCompanyBilling } from "@/lib/billing-reconcile";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PlusCircle, ClipboardList, BarChart3, AlertTriangle } from "lucide-react";
@@ -20,8 +21,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // Returning from Stripe checkout: NEVER trust the query string to set
   // the plan (any member could visit /app?checkout=success&plan=accountant
   // for a free upgrade). The signature-verified billing webhook records
-  // the subscription and plan; here we only clean the URL.
+  // the subscription and plan; as a safety net we also reconcile
+  // against Stripe directly (metadata-stamped subscription lookup,
+  // lib/billing-reconcile) in case the webhook never lands, then
+  // clean the URL.
   if (params.checkout === "success") {
+    const returning = await prisma.company.findUnique({
+      where: { id: user.companyId },
+      select: { id: true, trialEndsAt: true, subscriptionStatus: true, stripeSubscriptionId: true },
+    });
+    if (returning) await reconcileCompanyBilling(returning);
     redirect("/app");
   }
 
