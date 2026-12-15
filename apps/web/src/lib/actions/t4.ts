@@ -35,6 +35,7 @@ import {
 export type T4Slip = {
   employeeId: string;
   employeeName: string;
+  employeeAddress: string[];
   sinMasked: string;
   province: string;
   box14: number; // Employment income
@@ -74,6 +75,12 @@ export type T4Report = {
   };
 };
 
+
+function addressLines(e: { addressLine1: string | null; addressLine2: string | null; city: string | null; province: string | null; postalCode: string | null }): string[] {
+  const cityLine = [e.city, e.province, e.postalCode].filter(Boolean).join("  ");
+  return [e.addressLine1, e.addressLine2, cityLine || null].filter((x): x is string => !!x);
+}
+
 export async function getT4Report(year: number): Promise<T4Report> {
   const { companyId } = await requireCompany();
 
@@ -92,7 +99,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
     include: {
       items: {
         include: {
-          employee: { select: { id: true, firstName: true, lastName: true, province: true } },
+          employee: { select: { id: true, firstName: true, lastName: true, province: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } },
         },
       },
     },
@@ -108,7 +115,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
       if (!slip) {
         slip = {
           employeeId: item.employeeId,
-          employeeName: `${item.employee.firstName} ${item.employee.lastName}`,
+          employeeName: `${item.employee.firstName} ${item.employee.lastName}`, employeeAddress: addressLines(item.employee),
           sinMasked: "•••-•••-•••",
           province: item.employee.province ?? "ON",
           box14: 0,
@@ -149,14 +156,14 @@ export async function getT4Report(year: number): Promise<T4Report> {
   // with ONLY an opening balance still get a slip.
   const openingBalances = await prisma.openingBalance.findMany({
     where: { year, employee: { companyId } },
-    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true } } },
+    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } } },
   });
   for (const ob of openingBalances) {
     let slip = empMap.get(ob.employeeId);
     if (!slip) {
       slip = {
         employeeId: ob.employeeId,
-        employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`,
+        employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`, employeeAddress: addressLines(ob.employee),
         sinMasked: "•••-•••-•••",
         province: ob.employee.province ?? "ON",
         box14: 0, box16: 0, box16A: 0, box18: 0, box22: 0, box24: 0, box26: 0,
