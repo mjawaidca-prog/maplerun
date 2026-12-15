@@ -6,6 +6,7 @@ import { recordRemittancePayment } from "@/lib/actions/opening-balances";
 import { StubPrintButton } from "@/components/stub-actions";
 import { T4XmlExport } from "@/components/t4-xml-export";
 import Link from "next/link";
+import { formatT4Deadline } from "@/lib/filings/t4-deadline";
 
 function fmtCAD(n: number): string { return `$${(n ?? 0).toFixed(2)}`; }
 
@@ -103,7 +104,7 @@ export default async function T4SummaryPage({ searchParams }: { searchParams: Pr
           </Link>
 
           <div className="flex gap-2.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-[10px] px-4 py-3.5 text-[13px] text-[#1E40AF] leading-relaxed">
-            ℹ️ Distribute slips to employees and file the T4 Summary with the CRA by <b className="text-[#1E40AF]">Feb 28, {year + 1}</b>.
+            ℹ️ Distribute slips to employees and file the T4 Summary with the CRA by <b className="text-[#1E40AF]">{formatT4Deadline(year)}</b>.
           </div>
         </>
       )}

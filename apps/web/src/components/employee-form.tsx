@@ -275,6 +275,7 @@ export function EmployeeForm({ payGroups }: Props) {
                 <Input id="vacationRatePct" name="vacationRatePct" type="number" min="0" step="0.1" placeholder="4" disabled={submitting} />
               </div>
             </div>
+<div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label htmlFor="t4DentalBenefitsCode">T4 Box 45 dental code</Label><select id="t4DentalBenefitsCode" name="t4DentalBenefitsCode" defaultValue={""} className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white"><option value="">Company default</option>{[1,2,3,4,5].map(c=><option key={c} value={c}>{c}</option>)}</select><p className="text-[11px] text-[#A8A29E]">1 no access; 2 employee; 3 employee+spouse+dependants; 4 employee+spouse; 5 employee+dependants.</p></div><div className="space-y-2"><Label htmlFor="t4EmploymentCode">T4 Box 29 employment code</Label><select id="t4EmploymentCode" name="t4EmploymentCode" defaultValue={""} className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white"><option value="">Blank / not applicable</option>{[11,12,13,14,15,16,17].map(c=><option key={c} value={c}>{c}</option>)}</select></div></div>
             <div className="flex gap-6">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="eiExempt" value="true" disabled={submitting} />

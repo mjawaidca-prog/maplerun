@@ -45,7 +45,9 @@ export type T4Slip = {
   box22: number; // Income tax deducted
   box24: number; // EI insurable earnings
   box26: number; // CPP pensionable earnings
-  box28: string; // Exempt codes: CPP | EI | CPP/EI | ""
+  box28: string;
+  box45: number;
+  box29?: number;
   employerCpp: number;
   employerCpp2: number;
   employerEi: number;
@@ -86,7 +88,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { name: true, businessNumber: true },
+    select: { name: true, businessNumber: true, t4DentalBenefitsCode: true },
   });
 
   // Get all finalized pay runs for the year
@@ -99,7 +101,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
     include: {
       items: {
         include: {
-          employee: { select: { id: true, firstName: true, lastName: true, province: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } },
+          employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } },
         },
       },
     },
@@ -116,7 +118,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
         slip = {
           employeeId: item.employeeId,
           employeeName: `${item.employee.firstName} ${item.employee.lastName}`, employeeAddress: addressLines(item.employee),
-          sinMasked: "•••-•••-•••",
+          sinMasked: "•••-•••-•••", box45: item.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: item.employee.t4EmploymentCode ?? undefined,
           province: item.employee.province ?? "ON",
           box14: 0,
           box16: 0,
@@ -156,7 +158,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
   // with ONLY an opening balance still get a slip.
   const openingBalances = await prisma.openingBalance.findMany({
     where: { year, employee: { companyId } },
-    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } } },
+    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } } },
   });
   for (const ob of openingBalances) {
     let slip = empMap.get(ob.employeeId);
@@ -164,7 +166,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
       slip = {
         employeeId: ob.employeeId,
         employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`, employeeAddress: addressLines(ob.employee),
-        sinMasked: "•••-•••-•••",
+        sinMasked: "•••-•••-•••", box45: ob.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: ob.employee.t4EmploymentCode ?? undefined,
         province: ob.employee.province ?? "ON",
         box14: 0, box16: 0, box16A: 0, box18: 0, box22: 0, box24: 0, box26: 0,
         box28: "", employerCpp: 0, employerCpp2: 0, employerEi: 0,
@@ -348,7 +350,7 @@ export async function exportT4Xml(
         city: e?.city ?? undefined,
         provinceOfResidence: e?.province ?? undefined,
         postalCode: e?.postalCode ?? undefined,
-        provinceOfEmployment: s.province,
+        provinceOfEmployment: s.province, dentalBenefitsCode: s.box45, employmentCode: s.box29,
         cppExempt: s.box28.includes("CPP"),
         eiExempt: s.box28.includes("EI"),
         employmentIncome: s.box14,

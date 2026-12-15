@@ -42,6 +42,7 @@ async function assertCompEmployeeCap(companyId: string): Promise<void> {
   if (block) throw new Error(block);
 }
 
+function parseT4Codes(formData:FormData){const d=(formData.get("t4DentalBenefitsCode") as string||"").trim();const e=(formData.get("t4EmploymentCode") as string||"").trim();const dental=d?Number(d):null;const employment=e?Number(e):null;if(dental!==null&&(!Number.isInteger(dental)||dental<1||dental>5))throw new Error("T4 dental code (Box 45) must be 1–5 or blank for company default.");if(employment!==null&&(!Number.isInteger(employment)||employment<11||employment>17))throw new Error("T4 employment code (Box 29) must be 11–17 or blank if not applicable.");return{t4DentalBenefitsCode:dental,t4EmploymentCode:employment};}
 export async function createEmployee(formData: FormData) {
   const { companyId } = await requireCompany();
 
@@ -104,6 +105,7 @@ export async function createEmployee(formData: FormData) {
       // Wave 3 B6: per-employee province of employment (null = the pay
       // group's default province applies at run time).
       provinceOfEmployment: ((formData.get("provinceOfEmployment") as string) || "").trim() || null,
+      ...parseT4Codes(formData),
       // Wave 1 PR E: employment facts + vacation policy (schema PR A).
       startDate: (formData.get("startDate") as string)
         ? new Date(formData.get("startDate") as string)
@@ -237,6 +239,7 @@ export async function updateEmployee(formData: FormData) {
     updateData.payGroupId = (formData.get("payGroupId") as string) || null;
   }
   // Wave 3 B6: province of employment override (blank = pay-group default).
+  if(formData.has("t4DentalBenefitsCode")||formData.has("t4EmploymentCode"))Object.assign(updateData,parseT4Codes(formData));
   if (formData.has("provinceOfEmployment")) {
     updateData.provinceOfEmployment = ((formData.get("provinceOfEmployment") as string) || "").trim() || null;
   }

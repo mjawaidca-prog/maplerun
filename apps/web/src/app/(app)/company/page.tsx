@@ -160,6 +160,7 @@ export default async function CompanySettingsPage({ searchParams }: { searchPara
                 <input id="company-bn" name="businessNumber" defaultValue={company.businessNumber ?? ""} placeholder="123456789RP0001" autoComplete="off" className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white font-sans" />
                 <p className="text-xs text-[#A8A29E] mt-1.5">Full RP account required for T4 slips and CRA XML filing.</p>
               </div>
+              <div><label htmlFor="company-dental" className="text-xs font-semibold text-[#78716C] block mb-1.5">T4 Box 45 dental benefits default</label><select id="company-dental" name="t4DentalBenefitsCode" defaultValue={company.t4DentalBenefitsCode ?? 1} className="w-full border border-[#D6D3D1] rounded-lg px-3 py-2.5 text-sm bg-white"><option value="1">1 — No access to dental care insurance/plan</option><option value="2">2 — Payee only</option><option value="3">3 — Payee, spouse and dependants</option><option value="4">4 — Payee and spouse</option><option value="5">5 — Payee and dependants</option></select><p className="text-xs text-[#A8A29E] mt-1.5">Employees can override this on their profile.</p></div>
               {[
                 ["Workspace slug", company.slug],
                 ["Status", company.active ? "Active" : "Inactive"],

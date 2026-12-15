@@ -81,9 +81,12 @@ export async function updateCompany(formData: FormData) {
     );
   }
 
+  const dentalRaw=formData.get("t4DentalBenefitsCode");
+  const t4DentalBenefitsCode=dentalRaw===null?undefined:Number(dentalRaw);
+  if(t4DentalBenefitsCode!==undefined&&(!Number.isInteger(t4DentalBenefitsCode)||t4DentalBenefitsCode<1||t4DentalBenefitsCode>5))throw new Error("T4 dental code (Box 45) must be 1–5.");
   await prisma.company.update({
     where: { id: companyId },
-    data: { name, businessNumber },
+    data: { name, businessNumber, ...(t4DentalBenefitsCode===undefined?{}:{t4DentalBenefitsCode}) },
   });
 
   revalidatePath("/company");
