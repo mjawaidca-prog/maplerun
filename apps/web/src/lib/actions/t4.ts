@@ -35,6 +35,9 @@ import {
 export type T4Slip = {
   employeeId: string;
   employeeName: string;
+  /** Separate name parts for the T4 slip box (Last | First | Initial). */
+  employeeFirstName: string;
+  employeeLastName: string;
   employeeAddress: string[];
   sinMasked: string;
   province: string;
@@ -117,7 +120,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
       if (!slip) {
         slip = {
           employeeId: item.employeeId,
-          employeeName: `${item.employee.firstName} ${item.employee.lastName}`, employeeAddress: addressLines(item.employee),
+          employeeName: `${item.employee.firstName} ${item.employee.lastName}`, employeeFirstName: item.employee.firstName, employeeLastName: item.employee.lastName, employeeAddress: addressLines(item.employee),
           sinMasked: "•••-•••-•••", box45: item.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: item.employee.t4EmploymentCode ?? undefined,
           province: item.employee.province ?? "ON",
           box14: 0,
@@ -165,7 +168,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
     if (!slip) {
       slip = {
         employeeId: ob.employeeId,
-        employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`, employeeAddress: addressLines(ob.employee),
+        employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`, employeeFirstName: ob.employee.firstName, employeeLastName: ob.employee.lastName, employeeAddress: addressLines(ob.employee),
         sinMasked: "•••-•••-•••", box45: ob.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: ob.employee.t4EmploymentCode ?? undefined,
         province: ob.employee.province ?? "ON",
         box14: 0, box16: 0, box16A: 0, box18: 0, box22: 0, box24: 0, box26: 0,
