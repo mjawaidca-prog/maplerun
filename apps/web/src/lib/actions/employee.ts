@@ -122,13 +122,17 @@ export async function createEmployee(formData: FormData) {
     },
   });
 
-  // Create default TD1 profile for 2026
-  await prisma.tD1Profile.create({
-    data: {
-      employeeId: employee.id,
-      year: 2026,
-    },
-  });
+  // Default TD1 profiles (current + prior year, so prior-year T4
+  // Box 28 exempt codes work for migrated employees) carrying the
+  // EI/CPP-exempt flags from the add-employee form.
+  const eiExempt = formData.get("eiExempt") === "true";
+  const cppExempt = formData.get("cppExempt") === "true";
+  const thisYear = new Date().getFullYear();
+  for (const year of [thisYear - 1, thisYear]) {
+    await prisma.tD1Profile.create({
+      data: { employeeId: employee.id, year, eiExempt, cppExempt },
+    });
+  }
 
   // Create YTD ledger for 2026
   await prisma.ytdLedger.create({
@@ -257,6 +261,28 @@ export async function updateEmployee(formData: FormData) {
     where: { id },
     data: updateData,
   });
+
+  // TD1 + EI/CPP-exempt persistence (Dec 15, 2026): the edit form always
+  // renders these fields; previously updateEmployee silently discarded
+  // them, so exempt flags could never be set from the UI. Marker field
+  // federalClaim distinguishes the edit form from other callers.
+  if (formData.has("federalClaim")) {
+    const td1Data = {
+      federalClaim: formData.get("federalClaim") ? parseFloat(formData.get("federalClaim") as string) : null,
+      provincialClaim: formData.get("provincialClaim") ? parseFloat(formData.get("provincialClaim") as string) : null,
+      extraTaxPerPeriod: formData.get("extraTaxPerPeriod") ? parseFloat(formData.get("extraTaxPerPeriod") as string) : null,
+      cppExempt: formData.get("cppExempt") === "true",
+      eiExempt: formData.get("eiExempt") === "true",
+    };
+    const thisYear = new Date().getFullYear();
+    for (const year of [thisYear - 1, thisYear]) {
+      await prisma.tD1Profile.upsert({
+        where: { employeeId_year: { employeeId: id, year } },
+        create: { employeeId: id, year, ...td1Data },
+        update: td1Data,
+      });
+    }
+  }
 
   // Combo true-up only when this save actually flipped active status.
   if (

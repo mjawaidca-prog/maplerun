@@ -159,6 +159,7 @@ model Company {
   payeePayments PayeePayment[]
   employeePendingUpdates EmployeePendingUpdate[]
   remittanceSubmissions RemittanceSubmission[]
+  remittancePayments RemittancePayment[]
   ledgerProConnection LedgerProConnection?
   ledgerProSyncRecords LedgerProSyncRecord[]
 }
@@ -289,6 +290,7 @@ model Employee {
   payGroup     PayGroup?     @relation(fields: [payGroupId], references: [id], onDelete: SetNull)
   td1Profiles  TD1Profile[]
   ytdLedgers   YtdLedger[]
+  openingBalances OpeningBalance[]
   payRunItems  PayRunItem[]
   pendingUpdates EmployeePendingUpdate[]
 
@@ -646,4 +648,59 @@ model EmployeePendingUpdate {
 
   @@index([employeeId, status])
   @@index([companyId, status])
+}
+
+/// Prior-year / opening YTD balances (Dec 15, 2026): amounts paid to an
+/// employee in a tax year BEFORE Nexvar Pay (migration, prior system, or
+/// retroactive characterization). Admin-entered, auditable: every edit
+/// appends the prior values to `history`. T4 generation adds these to
+/// finalized pay-run items for the same year; PD7A/T4-summary line 80
+/// includes the employer portions. One row per employee per year.
+model OpeningBalance {
+  id                  String   @id @default(cuid())
+  employeeId          String
+  year                Int
+  grossPay            Float    @default(0)
+  cpp                 Float    @default(0)
+  cpp2                Float    @default(0)
+  ei                  Float    @default(0)
+  incomeTax           Float    @default(0)
+  pensionableEarnings Float    @default(0)
+  insurableEarnings   Float    @default(0)
+  employerCpp         Float    @default(0)
+  employerCpp2        Float    @default(0)
+  employerEi          Float    @default(0)
+  cppExempt           Boolean  @default(false)
+  eiExempt            Boolean  @default(false)
+  note                String?
+  /// Append-only edit history: [{at, byUserId, previous:{...}}]
+  history             Json?
+  createdById         String?
+  updatedById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, year])
+  @@index([employeeId])
+}
+
+/// A remittance payment actually made to CRA for a tax year (Dec 15, 2026).
+/// Feeds T4 Summary line 82 (total remitted) and PD7A paid-vs-owing.
+/// Recorded by an admin; never fabricated from run totals.
+model RemittancePayment {
+  id          String   @id @default(cuid())
+  companyId   String
+  year        Int
+  amount      Float
+  paidAt      DateTime
+  reference   String?
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, year])
 }

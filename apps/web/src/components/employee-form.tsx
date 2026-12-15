@@ -275,6 +275,16 @@ export function EmployeeForm({ payGroups }: Props) {
                 <Input id="vacationRatePct" name="vacationRatePct" type="number" min="0" step="0.1" placeholder="4" disabled={submitting} />
               </div>
             </div>
+            <div className="flex gap-6">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="eiExempt" value="true" disabled={submitting} />
+                EI exempt (e.g. owns &gt;40% of voting shares)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="cppExempt" value="true" disabled={submitting} />
+                CPP exempt
+              </label>
+            </div>
             <p className="text-xs text-muted-foreground">
               Pay out: the rate is applied in the pay-run wizard each run. Accrue: each finalized run adds the rate % of gross to the employee&apos;s vacation balance (shown on their profile); pay it out from the wizard when they take vacation.
             </p>
