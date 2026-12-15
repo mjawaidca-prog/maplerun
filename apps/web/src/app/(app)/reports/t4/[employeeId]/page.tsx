@@ -1,18 +1,31 @@
 /**
- * Individual T4 slip — CRA-style layout with box chips.
+ * Individual T4 slip — official CRA T4 layout (Statement of Remuneration
+ * Paid): numbered boxes in CRA order, employer/employee name + address,
+ * Other Information area, clean print stylesheet. Data logic unchanged
+ * (getT4Report); boxes with no tracked data print blank like the paper form.
  */
 
 import { getT4Report } from "@/lib/actions/t4";
 import { requireCompany } from "@/lib/session";
 import { StubPrintButton } from "@/components/stub-actions";
-import { Logo } from "@/components/logo";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 
-function fmtCAD(n: number): string { return `$${n.toFixed(2)}`; }
-
 type Props = { params: Promise<{ employeeId: string }>; searchParams: Promise<{ year?: string }> };
+
+const money = (n: number) => n.toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function Box({ num, label, value, className = "" }: { num: string; label: string; value?: string; className?: string }) {
+  return (
+    <div className={`border border-black px-2 py-1.5 min-h-[52px] ${className}`}>
+      <p className="text-[10px] leading-tight text-black">
+        <span className="font-bold">{num}</span> {label}
+      </p>
+      <p className="text-right font-mono tabular-nums text-[15px] mt-1">{value ?? ""}</p>
+    </div>
+  );
+}
 
 export default async function T4SlipPage({ params, searchParams }: Props) {
   const { employeeId } = await params;
@@ -23,7 +36,7 @@ export default async function T4SlipPage({ params, searchParams }: Props) {
   if (!slip) notFound();
 
   return (
-    <div className="space-y-6 max-w-[816px] print:max-w-full">
+    <div className="space-y-6 max-w-[816px] print:max-w-full print:space-y-0">
       <div className="flex items-center justify-between print:hidden">
         <Link href={`/reports/t4?year=${year}`} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Back to T4 list
@@ -31,72 +44,86 @@ export default async function T4SlipPage({ params, searchParams }: Props) {
         <StubPrintButton />
       </div>
 
-      <div className="rounded-2xl overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.10)] border border-[#E7E5E4] bg-white print:shadow-none print:rounded-none print:border-0">
-        {/* Header */}
-        <div className="px-10 py-7 border-b-[3px] border-[#B3261E] flex justify-between items-start">
+      <div className="bg-white text-black border border-black p-6 print:border-0 print:p-0">
+        {/* Header — CRA form title block */}
+        <div className="flex justify-between items-start border-b-2 border-black pb-3">
           <div>
-            <div className="mb-3.5">
-              <Logo size={28} />
-            </div>
-            <p className="text-[11px] text-[#A8A29E] uppercase tracking-[0.1em]">Canada Revenue Agency</p>
-            <p className="text-[21px] font-bold mt-0.5 leading-tight">Statement of Remuneration Paid</p>
-            <p className="text-[13px] text-[#78716C] mt-0.5">T4 · Tax Year {year}</p>
+            <p className="text-[22px] font-bold leading-none">T4</p>
+            <p className="text-[15px] font-bold mt-1">Statement of Remuneration Paid</p>
+            <p className="text-[11px]">État de la rémunération payée</p>
           </div>
-          <div className="border-2 border-[#1C1917] rounded-lg px-4 py-2 text-center">
-            <p className="text-[11px] text-[#78716C] uppercase tracking-[0.1em]">Year</p>
-            <p className="text-[26px] font-bold font-mono tabular-nums">{year}</p>
+          <div className="border border-black px-3 py-1.5 text-center">
+            <p className="text-[10px] uppercase">Year / Année</p>
+            <p className="text-[22px] font-bold font-mono tabular-nums leading-none">{year}</p>
           </div>
         </div>
 
-        {/* Parties */}
-        <div className="px-10 py-6 grid grid-cols-2 gap-6 border-b border-[#E7E5E4]">
-          <div>
-            <p className="text-[11px] text-[#A8A29E] uppercase tracking-[0.08em]">Employer&apos;s name</p>
-            <p className="text-base font-bold mt-0.5">{report.companyName}</p>
-            <p className="text-[13px] text-[#78716C] mt-0.5">Business No. {report.businessNumber ?? "—"}</p>
+        {/* Row: 10 / 12 / 14 */}
+        <div className="grid grid-cols-12">
+          <Box num="10" label="Province of employment" value={slip.province} className="col-span-3 border-t-0" />
+          <Box num="12" label="Social insurance number" value="••• ••• •••" className="col-span-4 border-t-0 border-l-0" />
+          <Box num="14" label="Employment income" value={money(slip.box14)} className="col-span-5 border-t-0 border-l-0" />
+        </div>
+        {/* Row: 16 / 16A / 17 / 17A */}
+        <div className="grid grid-cols-12">
+          <Box num="16" label="Employee's CPP contributions" value={money(slip.box16)} className="col-span-3 border-t-0" />
+          <Box num="16A" label="Employee's second CPP contributions (CPP2)" value={money(slip.box16A)} className="col-span-3 border-t-0 border-l-0" />
+          <Box num="17" label="Employee's QPP contributions" className="col-span-3 border-t-0 border-l-0" />
+          <Box num="17A" label="Employee's second QPP contributions (QPP2)" className="col-span-3 border-t-0 border-l-0" />
+        </div>
+        {/* Row: 18 / 20 / 22 */}
+        <div className="grid grid-cols-12">
+          <Box num="18" label="Employee's EI premiums" value={money(slip.box18)} className="col-span-4 border-t-0" />
+          <Box num="20" label="RPP contributions" className="col-span-4 border-t-0 border-l-0" />
+          <Box num="22" label="Income tax deducted" value={money(slip.box22)} className="col-span-4 border-t-0 border-l-0" />
+        </div>
+        {/* Row: 24 / 26 / 28 */}
+        <div className="grid grid-cols-12">
+          <Box num="24" label="EI insurable earnings" value={money(slip.box24)} className="col-span-4 border-t-0" />
+          <Box num="26" label="CPP/QPP pensionable earnings" value={money(slip.box26)} className="col-span-4 border-t-0 border-l-0" />
+          <Box num="28" label="Exempt (CPP/QPP, EI, PPIP)" value={slip.box28 || ""} className="col-span-4 border-t-0 border-l-0" />
+        </div>
+        {/* Row: 44 / 46 / 50 / 52 */}
+        <div className="grid grid-cols-12">
+          <Box num="44" label="Union dues" className="col-span-3 border-t-0" />
+          <Box num="46" label="Charitable donations" className="col-span-3 border-t-0 border-l-0" />
+          <Box num="50" label="RPP or DPSP registration number" className="col-span-3 border-t-0 border-l-0" />
+          <Box num="52" label="Pension adjustment" className="col-span-3 border-t-0 border-l-0" />
+        </div>
+        {/* Row: 54 / 55 / 56 */}
+        <div className="grid grid-cols-12">
+          <Box num="54" label="Employer's payroll account number" value={report.businessNumber ?? ""} className="col-span-6 border-t-0" />
+          <Box num="55" label="Employee's PPIP premiums" value={slip.box55 ? money(slip.box55) : ""} className="col-span-3 border-t-0 border-l-0" />
+          <Box num="56" label="PPIP insurable earnings" value={slip.box56 ? money(slip.box56) : ""} className="col-span-3 border-t-0 border-l-0" />
+        </div>
+
+        {/* Employer / employee */}
+        <div className="grid grid-cols-2">
+          <div className="border border-black border-t-0 px-2 py-1.5 min-h-[84px]">
+            <p className="text-[10px]">Employer&apos;s name and address — Nom et adresse de l&apos;employeur</p>
+            <p className="font-bold mt-1">{report.companyName}</p>
           </div>
-          <div>
-            <p className="text-[11px] text-[#A8A29E] uppercase tracking-[0.08em]">Employee</p>
-            <p className="text-base font-bold mt-0.5">{slip.employeeName}</p>
-            <p className="text-[13px] text-[#78716C] mt-0.5">
-              Province · {slip.province} &nbsp;·&nbsp; SIN <span className="font-mono tabular-nums">••• ••• •••</span>
-            </p>
+          <div className="border border-black border-t-0 border-l-0 px-2 py-1.5 min-h-[84px]">
+            <p className="text-[10px]">Employee&apos;s name and address — Nom et adresse de l&apos;employé</p>
+            <p className="font-bold mt-1">{slip.employeeName}</p>
+            {slip.employeeAddress.map((line) => (
+              <p key={line} className="text-[13px]">{line}</p>
+            ))}
           </div>
         </div>
 
-        {/* T4 boxes — 4×2 grid */}
-        <div className="px-10 py-6 grid grid-cols-4 gap-3.5">
-          {[
-            [14, "Employment income", fmtCAD(slip.box14)],
-            [22, "Income tax deducted", fmtCAD(slip.box22)],
-            [16, "Employee CPP contributions", fmtCAD(slip.box16)],
-            ["16A", "Employee CPP2 contributions", fmtCAD(slip.box16A)],
-            [18, "Employee EI premiums", fmtCAD(slip.box18)],
-            [24, "EI insurable earnings", fmtCAD(slip.box24)],
-            [26, "CPP/QPP pensionable earnings", fmtCAD(slip.box26)],
-            [28, "CPP/EI exempt", slip.box28 || "—"],
-          ].map(([num, label, value]) => (
-            <div key={String(num)} className="border border-[#D6D3D1] rounded-[10px] p-3.5 bg-white">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="inline-flex items-center justify-center min-w-[26px] h-[22px] px-1.5 bg-[#1C1917] text-white text-xs font-bold rounded-[5px] font-mono tabular-nums">
-                  {num}
-                </span>
-                <span className="text-[11px] text-[#78716C] uppercase tracking-[0.04em] leading-tight">{label}</span>
-              </div>
-              <p className="text-xl font-semibold text-[#1C1917] text-right font-mono tabular-nums">{value}</p>
-            </div>
-          ))}
+        {/* Other information */}
+        <div className="border border-black border-t-0 px-2 py-1.5 min-h-[72px]">
+          <p className="text-[10px] font-bold">Other information — Autres renseignements</p>
+          <div className="grid grid-cols-4 gap-x-6 mt-2 text-[12px] font-mono tabular-nums">
+            <span></span><span></span><span></span><span></span>
+          </div>
         </div>
 
-        {/* Footer */}
-        <div className="px-10 py-[18px] pb-7 border-t border-[#E7E5E4] bg-[#FAFAF9] flex justify-between items-center">
-          <p className="text-xs text-[#78716C]">
-            <strong className="text-[#1C1917]">Filing deadline:</strong> Distribute to employees &amp; file with CRA by <strong className="text-[#B3261E]">Feb 28, {year + 1}</strong>
-          </p>
-          <p className="text-[11px] text-[#A8A29E] text-right max-w-[320px]">
-            Generated by Nexvar Pay. Verify against your CRA filing. Not a substitute for the official CRA T4.
-          </p>
-        </div>
+        <p className="text-[10px] mt-3 flex justify-between">
+          <span>Distribute to employees &amp; file with CRA by Feb 28, {year + 1}.</span>
+          <span>Generated by Nexvar Pay — verify against your CRA filing.</span>
+        </p>
       </div>
     </div>
   );
