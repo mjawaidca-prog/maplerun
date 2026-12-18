@@ -24,7 +24,8 @@
 import { prisma } from "@/lib/prisma";
 import { decrypt } from "@/lib/encryption";
 import { computeT4Slip, computeT4Summary } from "@/lib/filings/t4-boxes";
-import { buildT4Xml, type T4XmlContact } from "@/lib/filings/t4-xml";
+import { buildT4Xml, t4XmlFilingWindowWarning, type T4XmlContact } from "@/lib/filings/t4-xml";
+import { isValidSin } from "@/lib/sin";
 
 import { requireCompany } from "@/lib/session";
 import {
@@ -40,6 +41,8 @@ export type T4Slip = {
   employeeLastName: string;
   employeeAddress: string[];
   sinMasked: string;
+  /** False when stored SIN fails Luhn — flagged on T4 page, blocks XML export. */
+  sinValid: boolean;
   province: string;
   box14: number; // Employment income
   box16: number; // Employee CPP
@@ -104,7 +107,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
     include: {
       items: {
         include: {
-          employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } },
+          employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, sinEncrypted: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } },
         },
       },
     },
@@ -121,7 +124,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
         slip = {
           employeeId: item.employeeId,
           employeeName: `${item.employee.firstName} ${item.employee.lastName}`, employeeFirstName: item.employee.firstName, employeeLastName: item.employee.lastName, employeeAddress: addressLines(item.employee),
-          sinMasked: "•••-•••-•••", box45: item.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: item.employee.t4EmploymentCode ?? undefined,
+          sinMasked: "•••-•••-•••", sinValid: isValidSin(item.employee.sinEncrypted ? decrypt(item.employee.sinEncrypted) : null), box45: item.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: item.employee.t4EmploymentCode ?? undefined,
           province: item.employee.province ?? "ON",
           box14: 0,
           box16: 0,
@@ -161,7 +164,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
   // with ONLY an opening balance still get a slip.
   const openingBalances = await prisma.openingBalance.findMany({
     where: { year, employee: { companyId } },
-    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } } },
+    include: { employee: { select: { id: true, firstName: true, lastName: true, province: true, t4DentalBenefitsCode: true, t4EmploymentCode: true, sinEncrypted: true, addressLine1: true, addressLine2: true, city: true, postalCode: true } } },
   });
   for (const ob of openingBalances) {
     let slip = empMap.get(ob.employeeId);
@@ -169,7 +172,7 @@ export async function getT4Report(year: number): Promise<T4Report> {
       slip = {
         employeeId: ob.employeeId,
         employeeName: `${ob.employee.firstName} ${ob.employee.lastName}`, employeeFirstName: ob.employee.firstName, employeeLastName: ob.employee.lastName, employeeAddress: addressLines(ob.employee),
-        sinMasked: "•••-•••-•••", box45: ob.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: ob.employee.t4EmploymentCode ?? undefined,
+        sinMasked: "•••-•••-•••", sinValid: isValidSin(ob.employee.sinEncrypted ? decrypt(ob.employee.sinEncrypted) : null), box45: ob.employee.t4DentalBenefitsCode ?? company?.t4DentalBenefitsCode ?? 1, box29: ob.employee.t4EmploymentCode ?? undefined,
         province: ob.employee.province ?? "ON",
         box14: 0, box16: 0, box16A: 0, box18: 0, box22: 0, box24: 0, box26: 0,
         box28: "", employerCpp: 0, employerCpp2: 0, employerEi: 0,
@@ -283,7 +286,7 @@ function round2(n: number): number {
 
 
 export type ExportT4XmlResult =
-  | { ok: true; filename: string; content: string }
+  | { ok: true; filename: string; content: string; warning?: string }
   | { ok: false; error: string };
 
 export async function exportT4Xml(
@@ -340,6 +343,14 @@ export async function exportT4Xml(
     });
     const byId = new Map(employees.map((e) => [e.id, e]));
 
+    const invalidSin = report.slips.filter((s) => !s.sinValid);
+    if (invalidSin.length > 0) {
+      return {
+        ok: false,
+        error: `T4 XML export blocked: SIN on file fails check-digit validation for ${invalidSin.map((s) => s.employeeName.trim()).join(", ")}. Correct the SIN in the employee record, then export again.`,
+      };
+    }
+
     const slips = report.slips.map((s) => {
       const e = byId.get(s.employeeId);
       return computeT4Slip({
@@ -385,7 +396,7 @@ export async function exportT4Xml(
       summary: computeT4Summary(slips),
     });
 
-    return { ok: true, filename: `t4-${year}.xml`, content };
+    return { ok: true, filename: `t4-${year}.xml`, content, warning: t4XmlFilingWindowWarning() ?? undefined };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "T4 XML export failed." };
   }

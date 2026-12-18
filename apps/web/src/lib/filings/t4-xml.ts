@@ -23,6 +23,29 @@
 import { randomInt } from "node:crypto";
 import { round2, type T4Slip, type T4SummaryTotals } from "./t4-boxes";
 
+/**
+ * CRA schema package this serializer emits, and its acceptance window.
+ * Verified on canada.ca (Dec 18, 2026): the 2026 T619/schema
+ * (xmlschm1-26-3) is accepted until Dec 22, 2026; CRA internet filing
+ * then closes and reopens Jan 11, 2027 accepting the 2027 version
+ * (xmlschm1-27-1), which is what this serializer targets. Elements
+ * emitted here are the common subset, but a file generated before
+ * Jan 11, 2027 should be uploaded only after CRA reopens (or checked
+ * against the 2026 package if filing by Dec 22, 2026).
+ */
+export const CRA_T4_XML_SCHEMA = "xmlschm1-27-1";
+export const CRA_T4_XML_ACCEPTED_FROM = "2027-01-11";
+export const CRA_T4_XML_PREVIOUS_ACCEPTED_UNTIL = "2026-12-22";
+
+export function t4XmlFilingWindowWarning(now: Date = new Date()): string | null {
+  const day = now.toISOString().slice(0, 10);
+  if (day >= CRA_T4_XML_ACCEPTED_FROM) return null;
+  if (day > CRA_T4_XML_PREVIOUS_ACCEPTED_UNTIL) {
+    return `CRA internet filing is closed until Jan 11, 2027. This file uses schema ${CRA_T4_XML_SCHEMA} (2027 version) — upload it on or after Jan 11, 2027.`;
+  }
+  return `This file uses schema ${CRA_T4_XML_SCHEMA} (2027 version), which CRA accepts starting Jan 11, 2027. CRA accepts the 2026 version until Dec 22, 2026 — if you must file by Dec 22, verify acceptance, otherwise upload on or after Jan 11, 2027.`;
+}
+
 // ─── Input types ─────────────────────────────────────────────────────────────
 
 export interface T4XmlContact {
@@ -158,8 +181,8 @@ export function formatAmount(n: number): string {
  */
 function el(tag: string, value: string | number | undefined | null): string {
   if (value === undefined || value === null) return "";
-  const text = String(value);
-  if (text.trim() === "") return "";
+  const text = String(value).trim();
+  if (text === "") return "";
   return `<${tag}>${escapeXml(text)}</${tag}>`;
 }
 
