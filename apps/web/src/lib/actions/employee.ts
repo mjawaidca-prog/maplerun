@@ -250,9 +250,13 @@ export async function updateEmployee(formData: FormData) {
     );
   }
 
-  if (sin) {
-    const sinDigits = assertValidSin(sin);
-    updateData.sinEncrypted = encrypt(sinDigits);
+  if (sin && sin.trim()) {
+    // Never throw here: production redacts server-action errors into
+    // a crash page. Send the user back to the form with a clear flag.
+    let sinDigits: string;
+    try { sinDigits = assertValidSin(sin); }
+    catch { redirect(`/employees/${id}/edit?error=sin-invalid`); }
+    updateData.sinEncrypted = encrypt(sinDigits!);
   }
 
   await prisma.employee.update({
