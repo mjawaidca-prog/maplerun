@@ -391,10 +391,13 @@ export async function exportT4Xml(
 
     const content = buildT4Xml({
       transmitter: {
-        // T619 transmitter ID is bn15 OR RepID (spec §4): a RepID filer
-        // sends RepID only; the employer RP account still rides on the
-        // summary/slips.
-        ...(repId ? { repId } : { accountNumber15: bn }),
+        // T619 always carries the employer bn15 in
+        // <TransmitterAccountNumber> (CRA XSD requires it — a RepID-only
+        // T619 was rejected unreadable Dec 18, 2026, submission 32196042);
+        // a Represent a Client filer's RepID rides additionally in
+        // <TransmitterRepID>.
+        accountNumber15: bn,
+        ...(repId ? { repId } : {}),
         language: "E",
         name1: company?.name ?? report.companyName,
         countryCode: "CAN",
