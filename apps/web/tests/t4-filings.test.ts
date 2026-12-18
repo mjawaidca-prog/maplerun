@@ -473,12 +473,22 @@ describe("buildT4Xml — other information (spec §5.3)", () => {
 });
 
 describe("buildT4Xml — transmitter variants and validation", () => {
-  it("supports a RepID transmitter without an account number", () => {
+  it("emits BOTH TransmitterAccountNumber and TransmitterRepID for a RepID filer", () => {
+    // CRA XSD requires TransmitterAccountNumber always; RepID-only T619
+    // rejected unreadable Dec 18, 2026 (submission 32196042).
+    const input = submissionFor([computeT4Slip(baseEmployee())]);
+    input.transmitter = { ...input.transmitter, repId: "A123456" };
+    const xml = buildT4Xml(input);
+    expect(xml).toContain(
+      "<TransmitterAccountNumber><bn15>123456789RP0001</bn15></TransmitterAccountNumber>" +
+        "<TransmitterRepID><RepID>A123456</RepID></TransmitterRepID>",
+    );
+  });
+
+  it("throws when transmitter account number is missing, even with a RepID", () => {
     const input = submissionFor([computeT4Slip(baseEmployee())]);
     input.transmitter = { ...input.transmitter, accountNumber15: undefined, repId: "A123456" };
-    const xml = buildT4Xml(input);
-    expect(xml).toContain("<TransmitterRepID><RepID>A123456</RepID></TransmitterRepID>");
-    expect(xml).not.toContain("TransmitterAccountNumber");
+    expect(() => buildT4Xml(input)).toThrow(/accountNumber15.*required/);
   });
 
   it("throws when the employer BN is not an RP payroll account", () => {

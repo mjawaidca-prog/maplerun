@@ -412,8 +412,16 @@ function summaryXml(input: T4SubmissionInput, bn: string, reportType: string): s
 // ─── T619 transmittal (spec §4) ──────────────────────────────────────────────
 
 function t619Xml(transmitter: T4Transmitter, submissionRefId: string): string {
-  if (!transmitter.accountNumber15 && !transmitter.repId) {
-    throw new Error("T4 XML: transmitter needs accountNumber15 (bn15) or repId (spec §4)");
+  // CRA XSD (xmlschm1-27-1) requires <TransmitterAccountNumber> in T619
+  // ALWAYS — RepID is additional, not a substitute. Proven live Dec 18,
+  // 2026: a RepID-only T619 was rejected unreadable, submission 32196042
+  // ("content of element 'T619' is not complete. One of
+  // '{TransmitterAccountNumber}' is expected"), despite the spec prose
+  // saying "account number OR RepID OR both".
+  if (!transmitter.accountNumber15) {
+    throw new Error(
+      "T4 XML: transmitter accountNumber15 (bn15) is required in T619 even for Represent a Client (RepID) filers",
+    );
   }
   if (!transmitter.contact.email) {
     // cntc_email_area is a REQUIRED element of the T619 contact type in the
