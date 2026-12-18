@@ -291,7 +291,7 @@ export type ExportT4XmlResult =
 
 export async function exportT4Xml(
   year: number,
-  contactInput: { contactName: string; areaCode: string; phone: string; email: string },
+  contactInput: { contactName: string; areaCode: string; phone: string; email: string; repId?: string },
 ): Promise<ExportT4XmlResult> {
   try {
     const email = contactInput.email?.trim() ?? "";
@@ -314,6 +314,13 @@ export async function exportT4Xml(
       phone: `${phone.slice(0, 3)}-${phone.slice(3)}`,
       email,
     };
+    // Represent a Client uploads: CRA matches the T619 RepID against the
+    // sign-in RepID and rejects the file on mismatch (seen live Dec 18,
+    // 2026). Optional here — MyBA/WAC filers leave it blank.
+    const repId = (contactInput.repId ?? "").trim().toUpperCase();
+    if (repId && !/^[A-Z0-9]{7}$/.test(repId)) {
+      return { ok: false, error: "RepID must be 7 letters/digits — copy it exactly from Represent a Client." };
+    }
 
     const { companyId } = await requireCompany();
     const company = await prisma.company.findUnique({
@@ -384,7 +391,10 @@ export async function exportT4Xml(
 
     const content = buildT4Xml({
       transmitter: {
-        accountNumber15: bn,
+        // T619 transmitter ID is bn15 OR RepID (spec §4): a RepID filer
+        // sends RepID only; the employer RP account still rides on the
+        // summary/slips.
+        ...(repId ? { repId } : { accountNumber15: bn }),
         language: "E",
         name1: company?.name ?? report.companyName,
         countryCode: "CAN",

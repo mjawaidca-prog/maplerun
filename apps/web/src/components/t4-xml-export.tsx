@@ -25,6 +25,7 @@ export function T4XmlExport({ year }: Props) {
   const [areaCode, setAreaCode] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [repId, setRepId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -33,6 +34,11 @@ export function T4XmlExport({ year }: Props) {
     setError(null);
     if (!email.trim()) {
       setError("Transmitter contact email is required — CRA's T619 requires it.");
+      return;
+    }
+    const cleanRepId = repId.trim().toUpperCase();
+    if (cleanRepId && !/^[A-Z0-9]{7}$/.test(cleanRepId)) {
+      setError("RepID must be 7 letters/digits — copy it exactly from Represent a Client.");
       return;
     }
     setBusy(true);
@@ -45,6 +51,7 @@ export function T4XmlExport({ year }: Props) {
         areaCode: areaCode.trim(),
         phone: phone.trim(),
         email: email.trim(),
+        repId: cleanRepId || undefined,
       });
       if (!result.ok) {
         setError(result.error);
@@ -147,6 +154,25 @@ export function T4XmlExport({ year }: Props) {
                 />
                 <p className="text-xs text-[#A8A29E] mt-1">
                   Required — CRA&apos;s T619 transmittal record will not validate without it.
+                </p>
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="t4-tx-repid">
+                  CRA RepID (Represent a Client filers)
+                </label>
+                <input
+                  id="t4-tx-repid"
+                  className={inputCls}
+                  value={repId}
+                  onChange={(e) => setRepId(e.target.value.toUpperCase())}
+                  placeholder="A123456"
+                  maxLength={7}
+                  autoComplete="off"
+                />
+                <p className="text-xs text-[#A8A29E] mt-1">
+                  Required if you upload through Represent a Client — it must match the RepID you
+                  sign in with, or CRA rejects the file. Leave blank if filing through My Business
+                  Account / Web Access Code.
                 </p>
               </div>
             </div>
