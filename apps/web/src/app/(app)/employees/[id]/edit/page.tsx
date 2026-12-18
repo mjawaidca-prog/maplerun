@@ -10,15 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
+import { SinInput } from "@/components/sin-input";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 
 const PROVINCES = ["AB","BC","MB","NB","NL","NS","NT","NU","ON","PE","QC","SK","YT"];
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> };
 
-export default async function EditEmployeePage({ params }: Props) {
+export default async function EditEmployeePage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { error } = await searchParams;
   const { companyId } = await requireCompany();
 
   const employee = await prisma.employee.findUnique({
@@ -52,6 +54,7 @@ export default async function EditEmployeePage({ params }: Props) {
         </div>
       </div>
 
+      {error === "sin-invalid" && (<div className="rounded-lg bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">That SIN failed validation (9 digits + check digit) — nothing was saved. Please re-check each digit against the SIN document and enter it again.</div>)}
       <form action={updateEmployee} className="space-y-8">
         <input type="hidden" name="id" value={employee.id} />
 
@@ -70,7 +73,7 @@ export default async function EditEmployeePage({ params }: Props) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="sin">SIN</Label>
-              <Input id="sin" name="sin" placeholder="Leave blank to keep current" maxLength={11} />
+              <SinInput placeholder="Leave blank to keep current" />
               <p className="text-xs text-muted-foreground">Leave blank to keep the existing SIN.</p>
             </div>
             <div className="grid grid-cols-2 gap-4">

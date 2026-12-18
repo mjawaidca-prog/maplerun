@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
+import { SinInput } from "@/components/sin-input";
 import { ArrowLeft } from "lucide-react";
 
 const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
@@ -92,7 +93,7 @@ export function EmployeeForm({ payGroups }: Props) {
 
             <div className="space-y-2">
               <Label htmlFor="sin">Social Insurance Number (SIN) *</Label>
-              <Input id="sin" name="sin" placeholder="123 456 789" required maxLength={11} disabled={submitting} />
+              <SinInput placeholder="123 456 789" required disabled={submitting} />
               <p className="text-xs text-muted-foreground">Encrypted with AES-256-GCM. Never stored in plaintext.</p>
             </div>
 
