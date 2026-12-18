@@ -27,6 +27,7 @@ export function T4XmlExport({ year }: Props) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function handleExport() {
     setError(null);
@@ -57,7 +58,7 @@ export function T4XmlExport({ year }: Props) {
       a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      setOpen(false);
+      if (result.warning) { setNotice(result.warning); } else { setOpen(false); }
     } catch (e) {
       setError(e instanceof Error ? e.message : "T4 XML export failed.");
     } finally {
@@ -150,6 +151,11 @@ export function T4XmlExport({ year }: Props) {
               </div>
             </div>
 
+            {notice && (
+              <p className="mt-4 rounded-[9px] bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-[13px] text-[#92400E]">
+                XML downloaded. {notice}
+              </p>
+            )}
             {error && (
               <p className="mt-4 rounded-[9px] bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[13px] text-[#B3261E]">
                 {error}

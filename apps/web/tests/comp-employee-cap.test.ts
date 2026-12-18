@@ -62,7 +62,7 @@ function newEmployeeForm(): FormData {
   const fd = new FormData();
   fd.set("firstName", "Eleventh");
   fd.set("lastName", "Employee");
-  fd.set("sin", "123456789");
+  fd.set("sin", "046454286");
   return fd;
 }
 

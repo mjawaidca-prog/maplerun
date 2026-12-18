@@ -72,7 +72,7 @@ describe("createEmployee (PR E fields)", () => {
     const fd = new FormData();
     fd.set("firstName", "Ana");
     fd.set("lastName", "Accrue");
-    fd.set("sin", "123456789");
+    fd.set("sin", "046454286");
     fd.set("payGroupId", "pg_1");
     fd.set("startDate", "2026-01-15");
     fd.set("jobTitle", "Bookkeeper");

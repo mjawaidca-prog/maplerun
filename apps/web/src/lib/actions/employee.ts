@@ -10,6 +10,7 @@
 import { requireCompany } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { encrypt } from "@/lib/encryption";
+import { assertValidSin } from "@/lib/sin";
 import { compEmployeeCapBlock, isCompedAccountant } from "@/lib/plan-access";
 import { syncComboEmployeeQuantity } from "@/lib/combo-trueup";
 import { revalidatePath } from "next/cache";
@@ -67,11 +68,8 @@ export async function createEmployee(formData: FormData) {
     throw new Error("First name, last name, and SIN are required.");
   }
 
-  // Basic SIN validation (9 digits)
-  const sinDigits = sin.replace(/\s/g, "");
-  if (!/^\d{9}$/.test(sinDigits)) {
-    throw new Error("SIN must be exactly 9 digits.");
-  }
+  // SIN validation: 9 digits + Luhn check digit (Dec 18, 2026).
+  const sinDigits = assertValidSin(sin);
 
   // Verify pay group belongs to the company
   if (payGroupId) {
@@ -87,15 +85,15 @@ export async function createEmployee(formData: FormData) {
   const employee = await prisma.employee.create({
     data: {
       companyId,
-      firstName,
-      lastName,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       sinEncrypted: encrypt(sinDigits),
       email: email || null,
       phone: phone || null,
-      addressLine1: addressLine1 || null,
-      city: city || null,
-      province: province || null,
-      postalCode: postalCode || null,
+      addressLine1: addressLine1?.trim() || null,
+      city: city?.trim() || null,
+      province: province?.trim() || null,
+      postalCode: postalCode?.trim() || null,
       dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
       payType: payType || null,
       payRate: payRate ? parseFloat(payRate) : null,
@@ -178,14 +176,14 @@ export async function updateEmployee(formData: FormData) {
   // Handle SIN update if provided
   const sin = formData.get("sin") as string;
   const updateData: Record<string, unknown> = {
-    firstName,
-    lastName,
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
     email: email || null,
     phone: phone || null,
-    addressLine1: addressLine1 || null,
-    city: city || null,
-    province: province || null,
-    postalCode: postalCode || null,
+    addressLine1: addressLine1?.trim() || null,
+    city: city?.trim() || null,
+    province: province?.trim() || null,
+    postalCode: postalCode?.trim() || null,
   };
 
   // Only touch `active` when the form actually carries the field. The
@@ -253,10 +251,7 @@ export async function updateEmployee(formData: FormData) {
   }
 
   if (sin) {
-    const sinDigits = sin.replace(/\s/g, "");
-    if (!/^\d{9}$/.test(sinDigits)) {
-      throw new Error("SIN must be exactly 9 digits.");
-    }
+    const sinDigits = assertValidSin(sin);
     updateData.sinEncrypted = encrypt(sinDigits);
   }
 
